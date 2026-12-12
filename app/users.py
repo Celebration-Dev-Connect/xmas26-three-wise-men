@@ -20,4 +20,5 @@ def add_user(engine: Engine, name: str, email: str, ip: str) -> Users:
 def list_users(engine: Engine, limit: int = 100) -> list[Users]:
     with Session(engine) as session:
         query = select(Users).order_by(Users.createdDate.desc(), Users.id.desc()).limit(limit)
+        return list(session.scalars(query))
         

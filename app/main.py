@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+import time
+from typing import Literal
+
 from fastapi import Depends, FastAPI, Form, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -11,15 +14,24 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
 
-from app import staff
+from app import posts, staff
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
 from app.users import add_user, list_users
 from app.entryApproval import add_entryApproval, list_entryApprovalRequests, list_approvedEntries
 from app.theme import THEME
+from app.validation import NewPost
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+
+MAX_POSTS_PER_MINUTE = 120
+
+
+class NewStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    status: Literal["pending", "approved", "rejected"]
 
 
 class StaffLogin(BaseModel):
@@ -31,6 +43,8 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     engine = engine if engine is not None else open_db()
     app = FastAPI(title=THEME["event_name"])
     app.state.engine = engine  # so app/staff.py's require_staff can find the database
+    posts.ensure_kinds(engine)
+    recent_posts: list[float] = []
 
     # The JavaScript and CSS built from web/ (see app/assets.py). Empty until you build them.
     static_dir.mkdir(parents=True, exist_ok=True)
@@ -57,6 +71,37 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": True}
             return templates.TemplateResponse(request, "index.html", context, status_code=404)
         return await http_exception_handler(request, error)
+
+    # ---- The posts on the tree (app/posts.py). The screens in web/src/api.ts call these. ----
+
+    # A guest sends a post from the phone page. It waits for staff before it shows anywhere.
+    @app.post("/api/posts", status_code=201)
+    def create_post(new: NewPost):
+        # A cap on new posts per minute, across everyone, so a script can't flood the staff page.
+        now = time.monotonic()
+        recent_posts[:] = [t for t in recent_posts if now - t < 60]
+        if len(recent_posts) >= MAX_POSTS_PER_MINUTE:
+            return JSONResponse({"detail": "Lots of people are posting. Try again in a minute."}, status_code=429)
+        recent_posts.append(now)
+        return posts.add_post(engine, new)
+
+    # The big screen: approved posts only, and never anyone's email.
+    @app.get("/api/posts")
+    def approved_posts():
+        return posts.list_approved(engine)
+
+    # The staff page: every post, with emails. Needs a staff sign-in.
+    @app.get("/api/staff/posts")
+    def all_posts(person: dict = Depends(staff.require_staff)):
+        return posts.list_all(engine)
+
+    # Staff put a post on the tree ("approved"), remove it ("rejected") or move it back ("pending").
+    @app.post("/api/staff/posts/{post_id}/status")
+    def change_status(post_id: int, body: NewStatus, person: dict = Depends(staff.require_staff)):
+        post = posts.set_status(engine, post_id, body.status)
+        if post is None:
+            return JSONResponse({"detail": "There's no post with that number."}, status_code=404)
+        return post
 
     # Staff sign-in, checked against Planning Center (see app/staff.py). The /staff page itself
     # is public; it shows the sign-in form until /api/staff/me says who you are.
@@ -104,13 +149,13 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             return PlainTextResponse(str(error), status_code=400)
         return RedirectResponse("/", status_code=303)
     
-    @app.post("/entryApproval")
-    def post_entryApproval(approved: bool = Form("")):
-        try:
-            add_entryApproval(engine, approved)
-        except ValueError as error:
-            return PlainTextResponse(str(error), status_code=400)
-        return RedirectResponse("/", status_code=303)
+    # Staff only: this lists people's emails.
+    @app.get("/api/users")
+    def api_users(person: dict = Depends(staff.require_staff)):
+        return [
+            {"id": e.id, "name": e.name, "email": e.email, "createdDate": e.createdDate.isoformat()}
+            for e in list_users(engine)
+        ]
 
     # The same data as JSON, to build on.
     @app.get("/api/entries")
@@ -120,15 +165,27 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             for e in list_entries(engine)
         ]
 
+    # David's approval routes. They read and write the same decisions as the staff routes
+    # above (app/posts.py), just in the table's own shape. Staff only, like those.
+    @app.post("/entryApproval")
+    def post_entryApproval(entryID: int = Form(...), approved: bool = Form(False), person: dict = Depends(staff.require_staff)):
+        try:
+            add_entryApproval(engine, entryID, approved)
+        except ValueError as error:
+            return PlainTextResponse(str(error), status_code=400)
+        return RedirectResponse("/staff", status_code=303)
+
+    # Posts still waiting for staff, oldest first.
     @app.get("/api/entryApprovalRequests")
-    def api_entryApprovalRequests():
+    def api_entryApprovalRequests(person: dict = Depends(staff.require_staff)):
         return [
             {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
             for e in list_entryApprovalRequests(engine)
         ]
 
-    @app.get("/api/entryApprovalRequests")
-    def api_entryApprovedEntryIDs():
+    # Posts staff have approved, newest first.
+    @app.get("/api/approvedEntries")
+    def api_entryApprovedEntryIDs(person: dict = Depends(staff.require_staff)):
         return [
             {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
             for e in list_approvedEntries(engine)
