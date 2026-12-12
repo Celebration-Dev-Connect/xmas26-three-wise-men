@@ -3,7 +3,7 @@
 // browser (open /, /add and /staff side by side) but NOT between different devices.
 // Every name and message here is made up.
 
-import { MAX_MESSAGE, MAX_NAME, type Api, type Post, type Status } from "./api.ts";
+import { MAX_EMAIL, MAX_MESSAGE, MAX_NAME, type Api, type Post, type Status } from "./api.ts";
 
 const STORAGE_KEY = "light-the-tree-mock-v1";
 
@@ -67,12 +67,15 @@ export const mockApi: Api = {
     await pause();
     const message = input.message.trim().slice(0, MAX_MESSAGE);
     if (!message) throw new Error("Write a few words first.");
+    const email = input.email.trim().slice(0, MAX_EMAIL);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("That email address doesn't look right.");
     const posts = read();
     const post: Post = {
       id: Math.max(0, ...posts.map((p) => p.id)) + 1,
       kind: input.kind,
       message,
       name: input.name.trim().slice(0, MAX_NAME),
+      ...(email ? { email } : {}),
       status: "pending",
       createdAt: new Date().toISOString(),
     };
@@ -84,7 +87,8 @@ export const mockApi: Api = {
     await pause();
     return read()
       .filter((p) => p.status === "approved")
-      .sort((a, b) => a.id - b.id);
+      .sort((a, b) => a.id - b.id)
+      .map(({ email: _staffOnly, ...post }) => post); // the big screen never gets emails
   },
 
   async listAll() {

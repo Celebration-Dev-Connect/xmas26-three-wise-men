@@ -1,24 +1,14 @@
-// The Christmas tree, drawn in SVG: layered boughs with needles and snow, strings of lights,
-// a star, gifts underneath, and one glass ornament per approved post.
+// The Christmas tree: a painted fir with strings of lights, a star, gifts underneath, and one
+// glass ornament per approved post.
 
 import { QRCodeSVG } from "qrcode.react";
 import { memo } from "react";
 import type { Post } from "../api.ts";
 import { Bauble, BaubleDefs } from "./Bauble.tsx";
+import { CENTER, halfWidthAt, paintTree } from "./treePainting.ts";
 
-// The drawing is 800 wide and 1000 tall. The tree is seven stacked boughs ("tiers"), each given
-// as: the y of its tip, the y of its bottom edge, and half the width of its bottom edge.
-const CENTER = 400;
-const TIERS = [
-  { tip: 105, base: 255, half: 100 },
-  { tip: 170, base: 350, half: 140 },
-  { tip: 250, base: 450, half: 182 },
-  { tip: 335, base: 552, half: 224 },
-  { tip: 425, base: 655, half: 266 },
-  { tip: 520, base: 760, half: 306 },
-  { tip: 620, base: 862, half: 345 },
-];
-type Tier = (typeof TIERS)[number];
+// The drawing is 800 wide and 1000 tall. The fir itself is a painting (see treePainting.ts);
+// everything else here is drawn on top of it.
 
 // Always the same "random" numbers, so the tree looks identical every time it is drawn.
 function randomNumbers(seed: number) {
@@ -31,63 +21,15 @@ function randomNumbers(seed: number) {
   };
 }
 
-/** Half the width of one tier at height y (its sides curve inwards a little). */
-function tierHalfWidthAt(tier: Tier, y: number) {
-  if (y < tier.tip || y > tier.base) return 0;
-  return tier.half * ((y - tier.tip) / (tier.base - tier.tip)) ** 1.3;
-}
-
-/** Half the width of the whole tree at height y. */
-function halfWidthAt(y: number) {
-  return Math.max(...TIERS.map((tier) => tierHalfWidthAt(tier, y)));
-}
-
 // ---------- The scenery: drawn once, never changes ----------
 
-/** The outline of one tier, with drooping bough tips along the bottom. Also returns those tips. */
-function tierShape(tier: Tier, random: () => number) {
-  const { tip, base, half } = tier;
-  const height = base - tip;
-  const count = Math.round(half / 21) * 2 + 1;
-  const tips = Array.from({ length: count }, (_, j) => {
-    const x = CENTER - half + (2 * half * j) / (count - 1);
-    const fromCenter = (x - CENTER) / half;
-    return { x, y: base + 16 * (1 - fromCenter * fromCenter) + (random() - 0.5) * 9 };
-  });
-  let d = `M ${CENTER} ${tip} Q ${CENTER - half * 0.42} ${tip + height * 0.62} ${tips[0]!.x} ${tips[0]!.y}`;
-  for (let j = 1; j < count; j++) {
-    const from = tips[j - 1]!;
-    const to = tips[j]!;
-    const notchX = (from.x + to.x) / 2;
-    const notchY = Math.min(from.y, to.y) - 17 - random() * 9;
-    d += ` Q ${from.x + 4} ${notchY + 7} ${notchX} ${notchY} Q ${to.x - 4} ${notchY + 7} ${to.x} ${to.y}`;
-  }
-  d += ` Q ${CENTER + half * 0.42} ${tip + height * 0.62} ${CENTER} ${tip} Z`;
-  return { d, tips };
-}
-
-/** Short strokes that read as pine needles. */
-function needles(tier: Tier, random: () => number) {
-  const count = Math.round(tier.half * 0.95);
-  return Array.from({ length: count }, () => {
-    const y = tier.tip + 26 + random() * (tier.base - tier.tip - 22);
-    const side = random() * 2 - 1;
-    const x = CENTER + side * Math.max(0, tierHalfWidthAt(tier, y) - 7);
-    const lean = (side + (random() - 0.5) * 0.6) * 9;
-    const length = 8 + random() * 9;
-    return { x1: x, y1: y, x2: x + lean, y2: y + length, light: random() > 0.45, width: 1.2 + random() * 1.2 };
-  });
-}
-
-/** A string of lights draped across one tier. */
-function garland(tier: Tier, random: () => number) {
-  const height = tier.base - tier.tip;
-  const leftY = tier.base - height * 0.44;
-  const rightY = tier.base - height * 0.15;
-  const left = { x: CENTER - tierHalfWidthAt(tier, leftY) * 0.9, y: leftY };
-  const right = { x: CENTER + tierHalfWidthAt(tier, rightY) * 0.9, y: rightY };
-  const sag = { x: CENTER + 12, y: (leftY + rightY) / 2 + 44 };
-  const count = Math.round((right.x - left.x) / 27);
+/** A string of lights draped across the tree, sagging between its two ends. */
+function garland(leftY: number, random: () => number) {
+  const rightY = leftY + 58;
+  const left = { x: CENTER - halfWidthAt(leftY) * 0.86, y: leftY };
+  const right = { x: CENTER + halfWidthAt(rightY) * 0.86, y: rightY };
+  const sag = { x: CENTER + 12, y: (leftY + rightY) / 2 + 52 };
+  const count = Math.round((right.x - left.x) / 25);
   const lights = Array.from({ length: count }, (_, k) => {
     const t = (k + 0.5) / count;
     const u = 1 - t;
@@ -109,7 +51,8 @@ const GIFTS = [
   { x: 524, y: 904, w: 54, h: 40, box: "#f2c14e", ribbon: "#b3262f" },
 ];
 
-const STAR = { x: CENTER, y: 86, outer: 46, inner: 19 };
+// The star is a tree-topper: it sits on a gold holder pushed over the very tip of the tree.
+const STAR = { x: CENTER, y: 92, outer: 37, inner: 15 };
 
 /** The star as ten folded-paper triangles, alternating light and dark. */
 function starFacets() {
@@ -126,20 +69,32 @@ function starFacets() {
 
 const Scenery = memo(function Scenery() {
   const random = randomNumbers(2026);
-  const tiers = TIERS.map((tier) => ({
-    tier,
-    ...tierShape(tier, random),
-    needles: needles(tier, random),
-    snow: [] as Array<{ x: number; y: number; rx: number; ry: number }>,
-  }));
-  for (const t of tiers) {
-    // Snow rests on the bough tips (not the two outermost ones, where it would hang in mid-air).
-    t.snow = t.tips
-      .slice(1, -1)
-      .filter(() => random() > 0.4)
-      .map((p) => ({ x: p.x + (random() - 0.5) * 3, y: p.y - 6 - random() * 2, rx: 6 + random() * 4.5, ry: 2.6 + random() * 1.4 }));
-  }
-  const garlands = TIERS.slice(1).map((tier) => garland(tier, random));
+  const garlands = [205, 300, 395, 490, 585, 680].map((y) => garland(y, random));
+  const painting = paintTree();
+  const firstLeft = { x: CENTER - halfWidthAt(205) * 0.86, y: 205 };
+  const topRun = {
+    d: `M ${CENTER + 6} ${STAR.y + 44} Q ${CENTER + 34} ${STAR.y + 96} ${firstLeft.x} ${firstLeft.y}`,
+    lights: [0.3, 0.62, 0.9].map((t) => ({
+      x: (1 - t) ** 2 * (CENTER + 6) + 2 * (1 - t) * t * (CENTER + 34) + t * t * firstLeft.x,
+      y: (1 - t) ** 2 * (STAR.y + 44) + 2 * (1 - t) * t * (STAR.y + 96) + t * t * firstLeft.y,
+      delay: -random() * 4,
+      duration: 2.2 + random() * 2.6,
+    })),
+  };
+  const tipNeedles = Array.from({ length: 46 }, () => {
+    const x = CENTER + (random() - 0.5) * 30;
+    const y = STAR.y + 40 + random() * 16;
+    const lean = (x - CENTER) / 15 + (random() - 0.5) * 0.8;
+    const length = 9 + random() * 9;
+    return {
+      x1: x,
+      y1: y,
+      x2: x + Math.sin(lean) * length,
+      y2: y - Math.cos(lean) * length * 0.9,
+      color: ["#0f4a2c", "#1c6a41", "#2f8a57", "#55ad78"][Math.floor(random() * 4)]!,
+      width: 1 + random() * 0.7,
+    };
+  });
 
   return (
     <>
@@ -149,23 +104,6 @@ const Scenery = memo(function Scenery() {
           <stop offset="55%" stopColor="#ffd98a" stopOpacity="0.07" />
           <stop offset="100%" stopColor="#ffd98a" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="tree-green" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3ea36a" />
-          <stop offset="55%" stopColor="#1f7347" />
-          <stop offset="100%" stopColor="#0d4229" />
-        </linearGradient>
-        {/* Darker towards the edges, so the tree looks round rather than flat. */}
-        <linearGradient id="tree-round" gradientUnits="userSpaceOnUse" x1="55" x2="745" y1="0" y2="0">
-          <stop offset="0%" stopColor="#031a10" stopOpacity="0.55" />
-          <stop offset="38%" stopColor="#031a10" stopOpacity="0" />
-          <stop offset="62%" stopColor="#031a10" stopOpacity="0.05" />
-          <stop offset="100%" stopColor="#031a10" stopOpacity="0.65" />
-        </linearGradient>
-        <linearGradient id="tree-trunk" x1="0" x2="1">
-          <stop offset="0%" stopColor="#3b2413" />
-          <stop offset="45%" stopColor="#7a4e2a" />
-          <stop offset="100%" stopColor="#2e1b0e" />
-        </linearGradient>
         <radialGradient id="tree-ground" cx="50%" cy="20%" r="80%">
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="60%" stopColor="#cfe0f5" />
@@ -183,55 +121,19 @@ const Scenery = memo(function Scenery() {
         <filter id="tree-soft" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="7" />
         </filter>
-        {tiers.map((t, i) => (
-          <clipPath key={i} id={`tier-clip-${i}`}>
-            <path d={t.d} />
-          </clipPath>
-        ))}
       </defs>
 
       <ellipse cx={CENTER} cy="520" rx="400" ry="500" fill="url(#tree-halo)" />
 
-      {/* The snowy ground and the trunk */}
+      {/* The snowy ground, then the painted fir standing on it */}
       <ellipse cx={CENTER} cy="948" rx="372" ry="46" fill="url(#tree-ground)" />
       <ellipse cx={CENTER} cy="930" rx="250" ry="20" fill="#16283f" opacity="0.35" filter="url(#tree-soft)" />
-      <rect x={CENTER - 30} y="846" width="60" height="92" rx="6" fill="url(#tree-trunk)" />
-
-      {/* The boughs, bottom tier first so the upper ones overlap the lower ones */}
-      {tiers
-        .map((t, i) => (
-          <g key={i}>
-            <path d={t.d} fill="url(#tree-green)" />
-            <g clipPath={`url(#tier-clip-${i})`} strokeLinecap="round">
-              {t.needles.map((n, k) => (
-                <line
-                  key={k}
-                  x1={n.x1}
-                  y1={n.y1}
-                  x2={n.x2}
-                  y2={n.y2}
-                  stroke={n.light ? "#7fd4a0" : "#062a19"}
-                  strokeOpacity={n.light ? 0.38 : 0.5}
-                  strokeWidth={n.width}
-                />
-              ))}
-              {/* The shadow the tier above casts on this one */}
-              {i > 0 && (
-                <path d={tiers[i - 1]!.d} transform="translate(0 20)" fill="#021008" opacity="0.5" filter="url(#tree-soft)" />
-              )}
-            </g>
-            <path d={t.d} fill="url(#tree-round)" />
-            {t.snow.map((s, k) => (
-              <ellipse key={k} cx={s.x} cy={s.y} rx={s.rx} ry={s.ry} fill="#f4f9ff" opacity="0.9" />
-            ))}
-          </g>
-        ))
-        .reverse()}
+      <image href={painting} x="0" y="0" width="800" height="1000" />
 
       {/* Strings of lights */}
       {garlands.map((g, i) => (
         <g key={i}>
-          <path d={g.d} fill="none" stroke="#0a2a1a" strokeOpacity="0.55" strokeWidth="1.6" />
+          <path d={g.d} fill="none" stroke="#03140b" strokeOpacity="0.5" strokeWidth="1.4" />
           {g.lights.map((l, k) => (
             <g key={k} className="tree-light" style={{ animationDelay: `${l.delay}s`, animationDuration: `${l.duration}s` }}>
               <circle cx={l.x} cy={l.y} r="11" fill="url(#light-halo)" />
@@ -256,39 +158,55 @@ const Scenery = memo(function Scenery() {
         </g>
       ))}
 
-      {/* The star */}
-      <circle className="star-halo" cx={STAR.x} cy={STAR.y} r="120" fill="url(#star-halo)" />
-      <g className="star-rays" stroke="#fff3c4" strokeLinecap="round">
-        {Array.from({ length: 8 }, (_, i) => (
-          <line
-            key={i}
-            x1={STAR.x}
-            y1={STAR.y - 52}
-            x2={STAR.x}
-            y2={STAR.y - (i % 2 === 0 ? 96 : 74)}
-            strokeWidth={i % 2 === 0 ? 2.4 : 1.4}
-            strokeOpacity={i % 2 === 0 ? 0.7 : 0.45}
-            transform={`rotate(${i * 45} ${STAR.x} ${STAR.y})`}
-          />
-        ))}
-      </g>
+      {/* A short run of lights from the topper down to the first string */}
+      <path d={topRun.d} fill="none" stroke="#03140b" strokeOpacity="0.5" strokeWidth="1.4" />
+      {topRun.lights.map((l, k) => (
+        <g key={k} className="tree-light" style={{ animationDelay: `${l.delay}s`, animationDuration: `${l.duration}s` }}>
+          <circle cx={l.x} cy={l.y} r="11" fill="url(#light-halo)" />
+          <circle cx={l.x} cy={l.y} r="3.1" fill="#fff4cf" />
+        </g>
+      ))}
+
+      {/* The star topper: a soft glow, the gold holder over the tip, then the star itself */}
+      <circle className="star-halo" cx={STAR.x} cy={STAR.y} r="74" fill="url(#star-halo)" opacity="0.8" />
+      <path d={`M ${STAR.x - 7} ${STAR.y + 8} L ${STAR.x + 7} ${STAR.y + 8} L ${STAR.x + 12} ${STAR.y + 50} L ${STAR.x - 12} ${STAR.y + 50} Z`} fill="url(#bauble-cap)" />
+      {[18, 28, 38, 48].map((dy) => (
+        <path
+          key={dy}
+          d={`M ${STAR.x - 7 - dy * 0.11} ${STAR.y + dy} q ${7 + dy * 0.11} 5 ${14 + dy * 0.22} 0`}
+          fill="none"
+          stroke="#8a6a1c"
+          strokeWidth="1.3"
+          opacity="0.8"
+        />
+      ))}
       {starFacets().map((f) => (
         <polygon key={f.points} points={f.points} fill={f.light ? "#ffe89a" : "#e9a91f"} stroke="#fff6d6" strokeWidth="0.6" />
       ))}
+      <circle cx={STAR.x} cy={STAR.y} r="3.5" fill="#fffbe6" />
+      {/* Needles of the topmost twigs, in front of the holder, so the topper sits in the tree */}
+      <g strokeLinecap="round">
+        {tipNeedles.map((n, k) => (
+          <line key={k} x1={n.x1} y1={n.y1} x2={n.x2} y2={n.y2} stroke={n.color} strokeWidth={n.width} />
+        ))}
+      </g>
     </>
   );
 });
 
 // ---------- The QR code, wrapped as a gift beside the tree ----------
 
-const GIFT = { x: -122, y: 826, size: 132 }; // the box's top-left corner and width (it is square)
+// The gift is drawn at this size, then shrunk by `scale` towards its bottom-right corner, which
+// stays put beside the tree's snow. Make `scale` bigger if phones struggle to read the code.
+const GIFT = { x: -122, y: 826, size: 132, scale: 0.78 };
 
 const QrGift = memo(function QrGift({ url }: { url: string }) {
-  const { x, y, size } = GIFT;
+  const { x, y, size, scale } = GIFT;
   const middle = x + size / 2;
-  const label = size - 24;
+  const label = size - 14;
+  const corner = `${x + size} ${y + size}`;
   return (
-    <g className="qr-gift">
+    <g className="qr-gift" transform={`translate(${corner}) scale(${scale}) translate(${-(x + size)} ${-(y + size)})`}>
       {/* A drift of snow for it to sit on */}
       <ellipse cx={middle + 36} cy={y + size + 8} rx="140" ry="20" fill="url(#tree-ground)" />
       <ellipse cx={middle} cy={y + size + 2} rx={size * 0.62} ry="8" fill="#16283f" opacity="0.3" />
@@ -309,8 +227,8 @@ const QrGift = memo(function QrGift({ url }: { url: string }) {
       <circle cx={middle} cy={y - 20} r="6" fill="#e0ad3a" />
 
       {/* The code itself, on a plain cream label so phones can read it */}
-      <rect x={x + 12} y={y + 14} width={label} height={label} rx="6" fill="#fffaf0" />
-      <QRCodeSVG value={url} x={x + 20} y={y + 22} size={label - 16} marginSize={0} fgColor="#0b1d33" bgColor="#fffaf0" />
+      <rect x={x + 7} y={y + 8} width={label} height={label} rx="6" fill="#fffaf0" />
+      <QRCodeSVG value={url} x={x + 13} y={y + 14} size={label - 12} marginSize={0} fgColor="#0b1d33" bgColor="#fffaf0" />
 
       {/* The gift tag */}
       <path d={`M ${middle - 4} ${y - 22} q -30 -22 -52 -40`} fill="none" stroke="#e9d28a" strokeWidth="1.4" />
@@ -335,17 +253,41 @@ const QrGift = memo(function QrGift({ url }: { url: string }) {
 
 // ---------- The ornaments: one per post ----------
 
-const FIRST_Y = 205;
-const LAST_Y = 852;
+const FIRST_Y = 218;
+const LAST_Y = 836;
+const SIZES = [19, 16, 13.5, 11.5, 9.5, 8, 6.5, 5.5];
 const fraction = (n: number) => n - Math.floor(n);
 
-// The same post always lands in the same spot, and the spots spread out evenly instead of
-// clumping: each id steps along by a fixed irrational amount (a "low-discrepancy sequence").
-function spot(id: number, size: number) {
-  const depth = Math.sqrt(fraction(0.5 + id * 0.7548776662)); // sqrt: more ornaments where the tree is wider
-  const side = fraction(0.5 + id * 0.5698402909) * 2 - 1;
-  const y = FIRST_Y + depth * (LAST_Y - FIRST_Y);
-  return { x: CENTER + side * Math.max(0, halfWidthAt(y) - size - 10), y };
+/**
+ * The hooks ornaments can hang from, for ornaments of one size: neat rows down the tree, evenly
+ * spaced, each row offset from the one above like bricks.
+ */
+function hooks(size: number) {
+  const list: Array<{ x: number; y: number }> = [];
+  let row = 0;
+  for (let y = FIRST_Y; y <= LAST_Y; y += size * 3.3, row++) {
+    const reach = halfWidthAt(y) * 0.84 - size;
+    if (reach <= 0) continue;
+    const count = Math.max(1, Math.floor((2 * reach) / (size * 3.4)) + (row % 2));
+    for (let k = 0; k < count; k++) {
+      list.push({ x: count === 1 ? CENTER : CENTER - reach + (2 * reach * k) / (count - 1), y });
+    }
+  }
+  // Fill the hooks in a fixed order that keeps a half-full tree balanced: spread from top to
+  // bottom, and taking turns between the left and right sides.
+  const spread = (side: typeof list) =>
+    side
+      .map((hook, i) => ({ hook, order: fraction(0.5 + i * 0.6180339887) }))
+      .sort((a, b) => a.order - b.order)
+      .map((entry) => entry.hook);
+  const left = spread(list.filter((hook) => hook.x < CENTER - 1));
+  const right = spread(list.filter((hook) => hook.x >= CENTER - 1));
+  const turns: typeof list = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    if (right[i]) turns.push(right[i]!);
+    if (left[i]) turns.push(left[i]!);
+  }
+  return turns;
 }
 
 type TreeProps = {
@@ -356,16 +298,20 @@ type TreeProps = {
 };
 
 export function Tree({ posts, featuredId, qrUrl }: TreeProps) {
-  const size = posts.length > 120 ? 10 : posts.length > 60 ? 13 : posts.length > 30 ? 16 : 19;
-  // Draw the featured ornament last, so its glow sits in front of its neighbours.
-  const ordered = [...posts].sort((a, b) => Number(a.id === featuredId) - Number(b.id === featuredId));
+  // Use the biggest ornaments that still leave a hook for every post.
+  const size = SIZES.find((candidate) => hooks(candidate).length >= posts.length) ?? SIZES[SIZES.length - 1]!;
+  const places = hooks(size);
+  const placed = [...posts]
+    .sort((a, b) => a.id - b.id)
+    .map((post, i) => ({ post, ...places[i % places.length]! }))
+    // Draw the featured ornament last, so its ring sits in front of its neighbours.
+    .sort((a, b) => Number(a.post.id === featuredId) - Number(b.post.id === featuredId));
   return (
     <svg className="tree" viewBox="0 0 800 1000" role="img" aria-label={`Christmas tree with ${posts.length} ornaments`}>
       <BaubleDefs />
       <Scenery />
       {qrUrl && <QrGift url={qrUrl} />}
-      {ordered.map((post) => {
-        const { x, y } = spot(post.id, size);
+      {placed.map(({ post, x, y }) => {
         const featured = post.id === featuredId;
         return (
           <g key={post.id} transform={`translate(${x} ${y})`}>

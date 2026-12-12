@@ -97,11 +97,9 @@ h1 {
   height: 100vh;
   padding: 1vh 3.5vw;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 55% 75% at 50% 52%, rgb(46 92 150 / 55%) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 40% at 88% 8%, rgb(120 70 150 / 20%) 0%, transparent 70%),
-    linear-gradient(180deg, #050b18 0%, #0a1a33 55%, #0d2343 100%);
+  background: #061230; /* shows only until the winter scene (Backdrop.tsx) has drawn */
 }
+.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tree-page::after { /* soft dark corners */
   content: "";
   position: absolute;
@@ -110,7 +108,7 @@ h1 {
   background: radial-gradient(ellipse at center, transparent 55%, rgb(2 6 14 / 55%) 100%);
 }
 .tree-page > * { position: relative; z-index: 1; }
-.tree-page > .snow { position: absolute; z-index: 0; }
+.tree-page > .snow, .tree-page > .backdrop { position: absolute; z-index: 0; }
 
 .tree-wrap { display: grid; place-items: center; min-height: 0; height: 100%; }
 .tree { height: 98vh; width: auto; max-width: 100%; overflow: visible; }
@@ -121,7 +119,6 @@ h1 {
   50% { opacity: 0.35; }
 }
 .star-halo { animation: breathe 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.star-rays { animation: spin 40s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes breathe {
   0%, 100% { opacity: 0.75; transform: scale(0.92); }
   50% { opacity: 1; transform: scale(1.06); }
@@ -141,19 +138,17 @@ h1 {
 
 .tree-page aside { display: flex; flex-direction: column; justify-content: center; gap: 3vh; min-width: 0; }
 
-.tally { display: flex; flex-wrap: wrap; gap: 0.5vh 1.3vw; color: var(--muted); font-size: clamp(0.75rem, 0.95vw, 1.2rem); }
-.tally li { display: flex; align-items: center; gap: 0.35vw; }
-.tally svg { width: clamp(0.7rem, 0.9vw, 1.1rem); height: auto; }
-.tally strong { color: var(--cream); font-weight: 600; font-variant-numeric: tabular-nums; }
-
 .featured {
   position: relative;
-  padding: 2.6vh 1.6vw 3vh;
+  align-self: flex-end;
+  width: clamp(12rem, 16vw, 21rem);
+  max-width: 100%;
+  padding: 1.8vh 1.1vw 2.2vh;
   border: 1px solid var(--glass-line);
-  border-radius: 1.1vw;
-  background: linear-gradient(145deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 3%) 100%);
+  border-radius: 0.8vw;
+  background: linear-gradient(145deg, rgb(16 32 62 / 82%) 0%, rgb(6 16 36 / 86%) 100%);
   box-shadow: 0 2vh 5vh rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 10%);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(10px);
   overflow: hidden;
   animation: arrive 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -161,10 +156,10 @@ h1 {
 .featured::before { /* the big opening quote mark */
   content: "\201C";
   position: absolute;
-  top: -2vh;
-  right: 1vw;
+  top: -1.2vh;
+  right: 0.7vw;
   font-family: var(--serif);
-  font-size: clamp(5rem, 9vw, 11rem);
+  font-size: clamp(3rem, 5.5vw, 7rem);
   line-height: 1;
   color: var(--kind, var(--gold));
   opacity: 0.16;
@@ -177,31 +172,31 @@ h1 {
   border: 1px solid color-mix(in srgb, var(--kind) 60%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--kind) 14%, transparent);
-  font-size: clamp(0.6rem, 0.7vw, 0.9rem);
+  font-size: clamp(0.5rem, 0.55vw, 0.75rem);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.kind-tag svg { width: clamp(0.65rem, 0.8vw, 1rem); height: auto; }
+.kind-tag svg { width: clamp(0.55rem, 0.65vw, 0.85rem); height: auto; }
 .featured p {
-  margin-top: 2vh;
+  margin-top: 1.3vh;
   font-family: var(--serif);
   font-weight: 500;
-  font-size: clamp(1.25rem, 1.95vw, 2.5rem);
+  font-size: clamp(1rem, 1.35vw, 1.75rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .featured footer {
-  margin-top: 2vh;
+  margin-top: 1.3vh;
   color: var(--gold);
-  font-size: clamp(0.65rem, 0.8vw, 1rem);
+  font-size: clamp(0.5rem, 0.6vw, 0.8rem);
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 .featured footer::before { content: "— "; }
-.featured.is-empty { display: grid; place-items: center; min-height: 18vh; text-align: center; color: var(--muted); }
+.featured.is-empty { display: grid; place-items: center; min-height: 12vh; text-align: center; color: var(--muted); }
 .featured.is-empty::before { content: none; }
 .featured.is-empty p { margin: 0; font-style: italic; }
 .featured .timer {
@@ -230,10 +225,13 @@ h1 {
 
 @media (max-width: 900px) {
   .tree-page { grid-template-columns: 1fr; height: auto; min-height: 100vh; overflow: visible; padding: 1rem 1.25rem 2.5rem; gap: 1.5rem; }
+  .tree-page { background: linear-gradient(180deg, #050b18 0%, #0a1a33 55%, #0d2343 100%); }
+  .backdrop { display: none; } /* the wide scene doesn't suit a tall, scrolling phone page */
   .tree-wrap { height: auto; order: -1; }
   .tree { height: auto; width: min(100%, 30rem); }
   .tree-page aside { gap: 1.5rem; }
-  .featured { border-radius: 1.2rem; padding: 1.5rem 1.25rem; }
+  .featured { align-self: stretch; width: auto; border-radius: 1.2rem; padding: 1.25rem; }
+  .featured p { font-size: 1.3rem; }
   .tree-page .about { align-self: auto; padding-top: 0; align-items: center; }
   .qr-gift { display: none; }
   .add-link { display: block; align-self: stretch; }
@@ -301,6 +299,7 @@ h1 {
 .post-page input:focus,
 .post-page textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgb(243 201 105 / 22%); }
 .post-page .counter { justify-self: end; font-family: var(--sans); font-size: 0.8rem; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.post-page .hint { font-family: var(--sans); font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 .post-page .note { color: var(--muted); font-size: 0.88rem; text-align: center; }
 .post-page .error { color: #ffb4ab; }
 
