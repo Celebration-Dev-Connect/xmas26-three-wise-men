@@ -146,6 +146,12 @@ Every screen works with a keyboard and a screen reader, and the colours are chec
   breaks that, or if a picture is added without a description.
 - Animations stop for people who ask their device for reduced motion.
 
+## Icons and sharing
+
+The tab icon, the phone home-screen icons and the picture shown when the link is shared are in
+`app/icons/`. The tags that point to them are in `app/templates/index.html`. To change the
+icon, edit `app/icons/favicon.svg` and make the other sizes from it again.
+
 ## The snow switch
 
 The staff page has a "Snow" switch. On (the default), snow falls on every screen; off, it

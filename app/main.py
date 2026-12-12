@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Form, Request, Response
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +28,28 @@ from app.theme import THEME
 from app.validation import NewPost
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+# The tab icon, phone home-screen icons and the picture shown when the link is shared.
+# They are saved in the repo (not built), so they work even before web/ is built.
+ICONS_DIR = Path(__file__).parent / "icons"
+
+
+def page_context(request: Request, static_dir: Path, not_found: bool) -> dict:
+    """What templates/index.html needs to draw the page's <head>."""
+    # Shared links need full addresses. Behind the Launchpad the visitor used https even though
+    # the request reaches us as http, so trust the forwarded scheme.
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    origin = f"{scheme}://{request.url.netloc}"
+    path = request.url.path.rstrip("/")
+    return {
+        "theme": THEME,
+        "assets": built_assets(static_dir),
+        "not_found": not_found,
+        "origin": origin,
+        "page_url": origin + (path or "/"),
+        # Keep the staff page and "not found" pages out of search results.
+        "hide_from_search": not_found or path == "/staff",
+    }
 
 
 MAX_POSTS_PER_MINUTE = 120
@@ -63,6 +85,12 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     # The JavaScript and CSS built from web/ (see app/assets.py). Empty until you build them.
     static_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/icons", StaticFiles(directory=ICONS_DIR), name="icons")
+
+    # Browsers ask for this address by themselves, whatever the page says.
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(ICONS_DIR / "favicon.ico", media_type="image/x-icon")
 
     # Every screen is the same page: React (web/src/App.tsx) shows the right one for the address.
     #   /        the big lobby screen with the tree (also the Launchpad's health check)
@@ -72,17 +100,16 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     @app.get("/add", response_class=HTMLResponse)
     @app.get("/staff", response_class=HTMLResponse)
     def page(request: Request):
-        context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": False}
-        return templates.TemplateResponse(request, "index.html", context)
+        return templates.TemplateResponse(request, "index.html", page_context(request, static_dir, not_found=False))
 
     # An address that doesn't exist gets our own "page not found" screen (React draws it, see
     # web/src/pages/NotFoundPage.tsx) with a 404 status. Addresses under /api and /static keep
     # the plain 404, since programs and browsers ask for those, not people.
     @app.exception_handler(HTTPException)
     async def not_found(request: Request, error: HTTPException):
-        is_page = not request.url.path.startswith(("/api/", "/static/"))
+        is_page = not request.url.path.startswith(("/api/", "/static/", "/icons/"))
         if error.status_code == 404 and is_page and request.method in ("GET", "HEAD"):
-            context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": True}
+            context = page_context(request, static_dir, not_found=True)
             return templates.TemplateResponse(request, "index.html", context, status_code=404)
         return await http_exception_handler(request, error)
 
