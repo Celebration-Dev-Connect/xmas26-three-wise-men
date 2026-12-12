@@ -235,6 +235,9 @@ jobs:
           SERVICE: ${{ steps.team.outputs.service }}
           IMAGE: ${{ steps.image.outputs.image }}
           DB_SECRET: ${{ steps.database.outputs.secret_arn }}
+          # Team addition: the AI helper's key (app/moderation.py), from the repo secret
+          # LLM_API_KEY. Empty when the secret isn't set, and then the helper stays off.
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           EVENT_TAG: ${{ vars.LAUNCHPAD_EVENT_TAG }}
           EXECUTION_ROLE: ${{ vars.LAUNCHPAD_EXECUTION_ROLE_ARN }}
           INFRA_ROLE: ${{ vars.LAUNCHPAD_INFRA_ROLE_ARN }}
@@ -254,6 +257,10 @@ jobs:
           fi
 
           env_json=$(jq -n '[{name: "PORT", value: "8080"}]')
+          if [ -n "${LLM_API_KEY:-}" ]; then
+            env_json=$(jq -n --argjson env "$env_json" --arg key "$LLM_API_KEY" \
+              '$env + [{name: "LLM_API_KEY", value: $key}]')
+          fi
           container=$(jq -n \
             --arg image "$IMAGE" --arg lg "$log_group" --argjson env "$env_json" --arg db "$DB_SECRET" \
             '{image: $image, containerPort: 8080, environment: $env,

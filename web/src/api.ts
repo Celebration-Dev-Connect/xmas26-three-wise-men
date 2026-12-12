@@ -7,6 +7,7 @@
 //   GET  /api/posts                      → approved posts, oldest first (the big screen). No emails!
 //   GET  /api/staff/posts                → every post, newest first, with emails (staff sign-in needed)
 //   POST /api/staff/posts/{id}/status    { status }               → the updated post (staff sign-in needed)
+//   POST /api/staff/posts/approve-passed { ids }                  → { approved: [ids] } (staff sign-in needed)
 
 import { realApi } from "./realApi.ts";
 
@@ -20,6 +21,8 @@ export type Post = {
   name: string; // "" when the person didn't give one
   /** Only staff may see this. It is left out of the posts the big screen gets. */
   email?: string;
+  /** What the AI helper thought of it. Only staff get this, and only if the helper was asked. */
+  review?: { flag: boolean; reason: string };
   status: Status;
   createdAt: string; // ISO date
 };
@@ -35,6 +38,8 @@ export interface Api {
   listApproved(): Promise<Post[]>;
   listAll(): Promise<Post[]>;
   setStatus(id: number, status: Status): Promise<Post>;
+  /** Approve, in one go, those of these waiting posts that the AI helper read and did not flag. */
+  approvePassed(ids: number[]): Promise<{ approved: number[] }>;
 }
 
 export const api: Api = realApi;

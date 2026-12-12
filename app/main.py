@@ -5,16 +5,20 @@ from pathlib import Path
 import time
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Form, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, Request, Response
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
 
-from app import posts, staff
+from app.env import load_env_file
+
+load_env_file()  # settings from .env on a laptop; must run before the rest of the app loads
+
+from app import moderation, posts, settings, staff  # noqa: E402
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
@@ -25,8 +29,40 @@ from app.validation import NewPost
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
+# The tab icon, phone home-screen icons and the picture shown when the link is shared.
+# They are saved in the repo (not built), so they work even before web/ is built.
+ICONS_DIR = Path(__file__).parent / "icons"
+
+
+def page_context(request: Request, static_dir: Path, not_found: bool) -> dict:
+    """What templates/index.html needs to draw the page's <head>."""
+    # Shared links need full addresses. Behind the Launchpad the visitor used https even though
+    # the request reaches us as http, so trust the forwarded scheme.
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    origin = f"{scheme}://{request.url.netloc}"
+    path = request.url.path.rstrip("/")
+    return {
+        "theme": THEME,
+        "assets": built_assets(static_dir),
+        "not_found": not_found,
+        "origin": origin,
+        "page_url": origin + (path or "/"),
+        # Keep the staff page and "not found" pages out of search results.
+        "hide_from_search": not_found or path == "/staff",
+    }
+
 
 MAX_POSTS_PER_MINUTE = 120
+
+
+class ApproveMany(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ids: list[int] = Field(max_length=1000)
+
+
+class NewSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    snow: bool
 
 
 class NewStatus(BaseModel):
@@ -49,6 +85,12 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     # The JavaScript and CSS built from web/ (see app/assets.py). Empty until you build them.
     static_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/icons", StaticFiles(directory=ICONS_DIR), name="icons")
+
+    # Browsers ask for this address by themselves, whatever the page says.
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(ICONS_DIR / "favicon.ico", media_type="image/x-icon")
 
     # Every screen is the same page: React (web/src/App.tsx) shows the right one for the address.
     #   /        the big lobby screen with the tree (also the Launchpad's health check)
@@ -58,17 +100,16 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     @app.get("/add", response_class=HTMLResponse)
     @app.get("/staff", response_class=HTMLResponse)
     def page(request: Request):
-        context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": False}
-        return templates.TemplateResponse(request, "index.html", context)
+        return templates.TemplateResponse(request, "index.html", page_context(request, static_dir, not_found=False))
 
     # An address that doesn't exist gets our own "page not found" screen (React draws it, see
     # web/src/pages/NotFoundPage.tsx) with a 404 status. Addresses under /api and /static keep
     # the plain 404, since programs and browsers ask for those, not people.
     @app.exception_handler(HTTPException)
     async def not_found(request: Request, error: HTTPException):
-        is_page = not request.url.path.startswith(("/api/", "/static/"))
+        is_page = not request.url.path.startswith(("/api/", "/static/", "/icons/"))
         if error.status_code == 404 and is_page and request.method in ("GET", "HEAD"):
-            context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": True}
+            context = page_context(request, static_dir, not_found=True)
             return templates.TemplateResponse(request, "index.html", context, status_code=404)
         return await http_exception_handler(request, error)
 
@@ -76,14 +117,18 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
 
     # A guest sends a post from the phone page. It waits for staff before it shows anywhere.
     @app.post("/api/posts", status_code=201)
-    def create_post(new: NewPost):
+    def create_post(new: NewPost, later: BackgroundTasks):
         # A cap on new posts per minute, across everyone, so a script can't flood the staff page.
         now = time.monotonic()
         recent_posts[:] = [t for t in recent_posts if now - t < 60]
         if len(recent_posts) >= MAX_POSTS_PER_MINUTE:
             return JSONResponse({"detail": "Lots of people are posting. Try again in a minute."}, status_code=429)
         recent_posts.append(now)
-        return posts.add_post(engine, new)
+        post = posts.add_post(engine, new)
+        # After the guest has their answer, the AI helper reads the post and leaves a note for
+        # staff (app/moderation.py). Only the kind and message are sent, never the name or email.
+        later.add_task(moderation.review_and_save, engine, post["id"], new.kind, new.message)
+        return post
 
     # The big screen: approved posts only, and never anyone's email.
     @app.get("/api/posts")
@@ -95,6 +140,13 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     def all_posts(person: dict = Depends(staff.require_staff)):
         return posts.list_all(engine)
 
+    # Staff press "put all the AI passed on the tree". Only the posts they were looking at
+    # (ids) are considered, and only those still waiting that the AI helper read and did not
+    # flag. Flagged posts, and posts the AI never read, stay waiting for a person.
+    @app.post("/api/staff/posts/approve-passed")
+    def approve_passed(body: ApproveMany, person: dict = Depends(staff.require_staff)):
+        return {"approved": posts.approve_passed(engine, body.ids)}
+
     # Staff put a post on the tree ("approved"), remove it ("rejected") or move it back ("pending").
     @app.post("/api/staff/posts/{post_id}/status")
     def change_status(post_id: int, body: NewStatus, person: dict = Depends(staff.require_staff)):
@@ -102,6 +154,16 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         if post is None:
             return JSONResponse({"detail": "There's no post with that number."}, status_code=404)
         return post
+
+    # Switches for every screen (app/settings.py). Anyone can read them, since every screen
+    # needs to know whether to show snow; only staff can change them.
+    @app.get("/api/settings")
+    def read_settings():
+        return settings.read_settings(engine)
+
+    @app.post("/api/staff/settings")
+    def change_settings(body: NewSettings, person: dict = Depends(staff.require_staff)):
+        return settings.save_setting(engine, "snow", body.snow)
 
     # Staff sign-in, checked against Planning Center (see app/staff.py). The /staff page itself
     # is public; it shows the sign-in form until /api/staff/me says who you are.

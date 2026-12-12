@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type Post, type Status } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
-import { Snow } from "../components/Snow.tsx";
+import { setSnow, Snow, useSnowSwitch } from "../components/Snow.tsx";
 import { KINDS } from "../kinds.ts";
 import { currentStaff, signIn, signOut, type StaffMember } from "../staffAuth.ts";
 import { usePolling } from "../usePolling.ts";
@@ -12,7 +12,8 @@ import { usePolling } from "../usePolling.ts";
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /** What a screen reader says for a button, so "Remove" says which post it removes. */
-const about = (action: string, post: Post) => `${action}: ${KINDS[post.kind].label} from ${post.name || "no name"}, “${post.message}”`;
+const about = (action: string, post: Post) =>
+  `${action}: ${KINDS[post.kind].label} from ${post.name || "no name"}, “${post.message}”${post.review?.flag ? ". Flagged by the AI helper" : ""}`;
 
 const DONE: Record<Status, string> = {
   approved: "Put on the tree.",
@@ -30,6 +31,13 @@ function PostCard({ post, children }: { post: Post; children: React.ReactNode })
           {KINDS[post.kind].label} · {post.name || "No name"} · {time(post.createdAt)}
           {post.email && ` · ${post.email}`}
         </span>
+        {/* The AI helper's advice (app/moderation.py). Staff still decide. */}
+        {post.review &&
+          (post.review.flag ? (
+            <span className="ai-note is-flagged">AI helper: take a closer look. {post.review.reason}</span>
+          ) : (
+            <span className="ai-note">AI helper: looks fine</span>
+          ))}
       </div>
       <div className="actions">{children}</div>
     </li>
@@ -120,6 +128,21 @@ export function StaffPage() {
 function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => void }) {
   const { data: posts, refresh } = usePolling(() => api.listAll());
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyAll, setBusyAll] = useState(false);
+  const [snowOn, setSnowOn] = useSnowSwitch();
+
+  // The snow switch: on every screen, snow falls while it is on and stops when it is off.
+  async function toggleSnow() {
+    const next = !snowOn;
+    setSnowOn(next); // show the change at once; put it back if the server says no
+    try {
+      setSnowOn(await setSnow(next));
+      setSaid(next ? "Snow is on." : "Snow is off.");
+    } catch {
+      setSnowOn(!next);
+      setSaid("Couldn't change the snow. Try again.");
+    }
+  }
   const [said, setSaid] = useState(""); // read out by screen readers after each action
 
   async function change(post: Post, status: Status, button: HTMLElement) {
@@ -142,11 +165,27 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
     }
   }
 
+  // One press for every waiting post the AI helper read and did not flag. Flagged posts, and
+  // posts the AI never read, stay in the list for a person to decide.
+  async function approvePassed(ids: number[]) {
+    const many = ids.length === 1 ? "the 1 post" : `all ${ids.length} posts`;
+    if (!window.confirm(`Put ${many} the AI helper passed on the tree? They will show on the big screen.`)) return;
+    setBusyAll(true);
+    try {
+      const { approved } = await api.approvePassed(ids);
+      await refresh();
+      setSaid(approved.length === 1 ? "Put 1 post on the tree." : `Put ${approved.length} posts on the tree.`);
+    } finally {
+      setBusyAll(false);
+    }
+  }
+
   if (!posts) return <main className="staff-page">Loading…</main>;
 
   const waiting = posts.filter((p) => p.status === "pending").reverse(); // oldest first
   const onTree = posts.filter((p) => p.status === "approved");
   const removed = posts.filter((p) => p.status === "rejected");
+  const passed = waiting.filter((p) => p.review && !p.review.flag).map((p) => p.id);
 
   return (
     <main className="staff-page">
@@ -158,6 +197,11 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
         <nav aria-label="Staff">
           <a href="/">Big screen</a>
           <a href="/add">Phone page</a>
+          <button type="button" className="switch" role="switch" aria-checked={snowOn} onClick={toggleSnow}>
+            Snow
+            <i aria-hidden="true" />
+            <span>{snowOn ? "On" : "Off"}</span>
+          </button>
           <button type="button" onClick={onSignOut}>
             Sign out
           </button>
@@ -184,7 +228,26 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
       </dl>
 
       <section>
-        <h2 tabIndex={-1}>Waiting for you</h2>
+        <div className="section-head">
+          <h2 tabIndex={-1}>Waiting for you</h2>
+          {/* Always here while posts are waiting, so staff can find it; it only works once the
+              AI helper has passed at least one of them. */}
+          {waiting.length > 0 && (
+            <button
+              type="button"
+              className="approve-all"
+              disabled={busyAll || passed.length === 0}
+              title={
+                passed.length === 0
+                  ? "None of the waiting posts has an “AI helper: looks fine” note yet"
+                  : "Put every waiting post the AI helper passed on the tree"
+              }
+              onClick={() => approvePassed(passed)}
+            >
+              {busyAll ? "Working…" : `Approve AI-passed (${passed.length})`}
+            </button>
+          )}
+        </div>
         {waiting.length === 0 && <p className="empty">Nothing waiting. New posts show up here on their own.</p>}
         <ul>
           {waiting.map((post) => (

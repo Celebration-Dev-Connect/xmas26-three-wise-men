@@ -4,6 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% if not_found %}Page not found · {% endif %}{{ theme.event_name }}</title>
+    {% set description = "A Christmas tree for the lobby screen. Scan the code and hang an ornament of thanks, praise or prayer." %}
+    <meta name="description" content="{{ description }}" />
+    {% if hide_from_search %}<meta name="robots" content="noindex" />
+    {% else %}<link rel="canonical" href="{{ page_url }}" />
+    {% endif %}
+    <!-- The tab icon, and the icons phones use on the home screen (files in app/icons). -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/icons/manifest.json" />
+    <meta name="theme-color" content="#081426" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-title" content="{{ theme.event_name }}" />
+    <!-- The title, words and picture shown when someone shares the link. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{ theme.event_name }}" />
+    <meta property="og:title" content="{{ theme.event_name }}" />
+    <meta property="og:description" content="{{ description }}" />
+    <meta property="og:url" content="{{ page_url }}" />
+    <meta property="og:image" content="{{ origin }}/icons/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A decorated Christmas tree with a gold star, beside the words Light the Tree." />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       body { margin: 0; font-family: system-ui, sans-serif; background: #0b1d33; color: #f5f1e6; }
       .not-built { max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }

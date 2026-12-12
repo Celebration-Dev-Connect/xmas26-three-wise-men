@@ -29,4 +29,5 @@ export const realApi: Api = {
   listApproved: () => ask<Post[]>("/api/posts"),
   listAll: () => ask<Post[]>("/api/staff/posts"),
   setStatus: (id, status) => ask<Post>(`/api/staff/posts/${id}/status`, { status }),
+  approvePassed: (ids) => ask<{ approved: number[] }>("/api/staff/posts/approve-passed", { ids }),
 };

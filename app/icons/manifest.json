@@ -1,0 +1,14 @@
+{
+  "name": "Light the Tree",
+  "short_name": "Light the Tree",
+  "description": "Hang an ornament of thanks, praise or prayer on the Christmas tree.",
+  "start_url": "/add",
+  "display": "standalone",
+  "background_color": "#081426",
+  "theme_color": "#081426",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
