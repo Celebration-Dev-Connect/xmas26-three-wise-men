@@ -2,14 +2,16 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import Depends, FastAPI, Form, Request, Response
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
 
+from app import staff
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
@@ -20,9 +22,15 @@ from app.theme import THEME
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
+class StaffLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    email: str
+
+
 def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> FastAPI:
     engine = engine if engine is not None else open_db()
     app = FastAPI(title=THEME["event_name"])
+    app.state.engine = engine  # so app/staff.py's require_staff can find the database
 
     # The JavaScript and CSS built from web/ (see app/assets.py). Empty until you build them.
     static_dir.mkdir(parents=True, exist_ok=True)
@@ -49,6 +57,43 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": True}
             return templates.TemplateResponse(request, "index.html", context, status_code=404)
         return await http_exception_handler(request, error)
+
+    # Staff sign-in, checked against Planning Center (see app/staff.py). The /staff page itself
+    # is public; it shows the sign-in form until /api/staff/me says who you are.
+    # Any staff-only route should take:  person: dict = Depends(staff.require_staff)
+    @app.post("/api/staff/login")
+    def staff_login(body: StaffLogin, request: Request):
+        try:
+            token, person = staff.sign_in(engine, body.email)
+        except staff.NotStaff:
+            return JSONResponse({"detail": "That email isn't on the staff list."}, status_code=401)
+        except staff.TooManyTries:
+            return JSONResponse({"detail": "Too many tries. Wait a minute, then try again."}, status_code=429)
+        except staff.PlanningCenterDown:
+            return JSONResponse({"detail": "Planning Center isn't answering. Try again soon."}, status_code=503)
+        response = JSONResponse({"name": person["name"]})
+        https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+        response.set_cookie(
+            staff.COOKIE,
+            token,
+            max_age=staff.SESSION_HOURS * 3600,
+            httponly=True,  # page scripts can't read it
+            samesite="strict",  # other sites can't send it
+            secure=https,
+            path="/",
+        )
+        return response
+
+    @app.get("/api/staff/me")
+    def staff_me(person: dict = Depends(staff.require_staff)):
+        return {"name": person["name"]}
+
+    @app.post("/api/staff/logout")
+    def staff_logout(request: Request):
+        staff.sign_out(engine, request.cookies.get(staff.COOKIE))
+        response = Response(status_code=204)
+        response.delete_cookie(staff.COOKIE, path="/")
+        return response
 
     # Form posts come here, then go back to the page.
     @app.post("/entries")

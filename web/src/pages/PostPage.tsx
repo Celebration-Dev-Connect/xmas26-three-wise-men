@@ -1,6 +1,6 @@
 // The phone page: a guest picks praise, thanks or prayer, writes a few words, and sends it.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, MAX_EMAIL, MAX_MESSAGE, MAX_NAME, type Kind } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
 import { Snow } from "../components/Snow.tsx";
@@ -15,6 +15,27 @@ export function PostPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const thanks = useRef<HTMLHeadingElement>(null);
+  const messageBox = useRef<HTMLTextAreaElement>(null);
+  const wasSent = useRef(false);
+
+  // Keyboard and screen reader users: when the screen swaps, put them on the new content
+  // (the "Thank you" heading, or the message box again) instead of leaving them nowhere.
+  useEffect(() => {
+    if (sent) thanks.current?.focus();
+    else if (wasSent.current) messageBox.current?.focus();
+    wasSent.current = sent;
+  }, [sent]);
+
+  // The three kinds work like radio buttons: Tab reaches the chosen one, arrow keys change it.
+  function kindKey(event: KeyboardEvent<HTMLButtonElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = KIND_ORDER[(KIND_ORDER.indexOf(kind) + step + KIND_ORDER.length) % KIND_ORDER.length]!;
+    setKind(next);
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-kind="${next}"]`)?.focus();
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -48,11 +69,16 @@ export function PostPage() {
 
       {sent ? (
         <div className="sent">
-          <h1>Thank you</h1>
+          <h1 ref={thanks} tabIndex={-1}>
+            Thank you
+          </h1>
           <p>Your ornament is on its way to the tree. Watch for it on the big screen in a moment.</p>
           <button type="button" className="primary" onClick={() => setSent(false)}>
             Add another
           </button>
+          <a className="tree-link" href="/">
+            See the tree
+          </a>
         </div>
       ) : (
         <>
@@ -70,6 +96,9 @@ export function PostPage() {
                   type="button"
                   role="radio"
                   aria-checked={kind === option}
+                  tabIndex={kind === option ? 0 : -1}
+                  data-kind={option}
+                  onKeyDown={kindKey}
                   className={kind === option ? "kind is-chosen" : "kind"}
                   style={{ "--kind": KINDS[option].color } as React.CSSProperties}
                   onClick={() => setKind(option)}
@@ -83,14 +112,19 @@ export function PostPage() {
             <label>
               {KINDS[kind].prompt}
               <textarea
+                ref={messageBox}
+                aria-describedby="message-limit"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 maxLength={MAX_MESSAGE}
                 rows={4}
                 required
               />
-              <span className="counter">
+              <span className="counter" aria-hidden="true">
                 {message.length}/{MAX_MESSAGE}
+              </span>
+              <span id="message-limit" className="visually-hidden">
+                Up to {MAX_MESSAGE} characters.
               </span>
             </label>
 
@@ -112,8 +146,9 @@ export function PostPage() {
                 onChange={(event) => setEmail(event.target.value)}
                 maxLength={MAX_EMAIL}
                 autoComplete="email"
+                aria-describedby="email-hint"
               />
-              <span className="hint">Only staff can see this. It never appears on the screen.</span>
+              <span id="email-hint" className="hint">Only staff can see this. It never appears on the screen.</span>
             </label>
 
             {error && (
