@@ -1,8 +1,20 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
-.data/
 .pytest_cache/
-.env
-app/static/
+
+# Node (web/)
 node_modules/
+# Built browser files: the Dockerfile rebuilds them on every deploy
+app/static/
+
+# Local database and secrets
+.data/
+.env
+.env.*
+!.env.example
+
+# Editor and system files
+.DS_Store
+*.log
