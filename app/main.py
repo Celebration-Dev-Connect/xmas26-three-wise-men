@@ -10,7 +10,7 @@ from sqlalchemy import Engine
 
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
-from app.entries import MAX_MESSAGE, MAX_NAME, add_entry, list_entries
+from app.entries import add_entry, list_entries
 from app.theme import THEME
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -24,15 +24,15 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     static_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
+    # Every screen is the same page: React (web/src/App.tsx) shows the right one for the address.
+    #   /        the big lobby screen with the tree (also the Launchpad's health check)
+    #   /add     the phone page the QR code opens, where guests post
+    #   /staff   where staff approve posts
     @app.get("/", response_class=HTMLResponse)
-    def home(request: Request):
-        context = {
-            "theme": THEME,
-            "entries": list_entries(engine),
-            "max_name": MAX_NAME,
-            "max_message": MAX_MESSAGE,
-            "assets": built_assets(static_dir),
-        }
+    @app.get("/add", response_class=HTMLResponse)
+    @app.get("/staff", response_class=HTMLResponse)
+    def page(request: Request):
+        context = {"theme": THEME, "assets": built_assets(static_dir)}
         return templates.TemplateResponse(request, "index.html", context)
 
     # Form posts come here, then go back to the page.

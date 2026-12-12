@@ -2,8 +2,20 @@
 
 ## Our pitch
 
-_Paste your team's one-page pitch here (copy it from the pitch you picked), then commit and push.
-That earns **Glad Tidings**._
+### 🌟 Light the Tree
+
+**Problem / opportunity.** Christmas Eve is the fullest night of the year, with lots of guests.
+There's no simple, joyful way for people to share what they're thankful for or praying for, and
+see the whole church's gratitude together.
+
+**App users.** Everyone in the lobby on Christmas Eve, and the staff running the lobby screens.
+
+**The idea.**
+
+- A big-screen Christmas tree where each praise, thanks, or prayer becomes an ornament
+- Post from your phone with a QR code
+- Staff approve posts before they appear, so the screen stays safe
+- Could work for other moments too: Easter, a thanksgiving wall, baptism Sunday
 
 ---
 
@@ -60,10 +72,20 @@ npm run dev      # rebuilds every time you save a file in web/src
 
 Then refresh the browser to see your change.
 
-- `web/src/main.tsx` puts the root React component, `App` (`web/src/App.tsx`), into the
-  `<div id="app">` box on the page.
-- `web/src/Guestbook.tsx` is the guestbook inside it. It talks to Python through `/api/entries`.
-- The page still works without the build (as plain HTML), which is why the tests don't need Node.
+The app has three screens, all drawn by React (`web/src/App.tsx` picks one from the address):
+
+| Address | Screen | File |
+|---|---|---|
+| `/` | The big lobby screen: tree, messages, QR code | `web/src/pages/TreePage.tsx` |
+| `/add` | The phone page the QR code opens, where guests post | `web/src/pages/PostPage.tsx` |
+| `/staff` | Where staff approve posts (no passcode yet) | `web/src/pages/StaffPage.tsx` |
+
+**The backend is pretend for now.** The screens get their data from `web/src/api.ts`, which
+currently uses `web/src/mockApi.ts`: made-up posts kept in your own browser. So `/`, `/add` and
+`/staff` work together in tabs of one browser, but a post from a phone won't reach another device
+yet. `api.ts` lists the Python routes to build; once they exist, only that file changes.
+
+- Without the build, each address shows a short "not built yet" note, so the tests don't need Node.
 - Deploys build `web/` for you inside the `Dockerfile`. `app/static/` is not saved to GitHub.
 
 ## Next steps, in small bites

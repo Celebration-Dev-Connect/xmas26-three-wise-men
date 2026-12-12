@@ -5,36 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ theme.event_name }}</title>
     <style>
-      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem;
-             background: #0b1d33; color: #f5f1e6; line-height: 1.5; }
-      h1 { color: #f6c945; }
-      li { margin: 0.25rem 0; }
-      form { display: grid; gap: 0.5rem; margin: 1.5rem 0; }
-      input, textarea, button { font: inherit; padding: 0.5rem; border-radius: 0.4rem; border: 0; }
-      button { background: #f6c945; color: #0b1d33; font-weight: 600; cursor: pointer; }
-      .entry { border-top: 1px solid #2a4566; padding: 0.5rem 0; }
+      body { margin: 0; font-family: system-ui, sans-serif; background: #0b1d33; color: #f5f1e6; }
+      .not-built { max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
     </style>
     {% for href in assets.styles %}<link rel="stylesheet" href="{{ href }}" />
     {% endfor %}{% for src in assets.scripts %}<script type="module" src="{{ src }}"></script>
     {% endfor %}</head>
   <body>
-    <h1>{{ theme.greeting }}</h1>
-    <p>{{ theme.tagline }}</p>
-    <ol>
-      {% for step in theme.next_steps %}<li>{{ step }}</li>{% endfor %}
-    </ol>
-
-    <h2>Guestbook</h2>
-    <!-- If the browser files from web/ are built, React takes over this box (web/src/main.tsx). -->
-    <div id="app" data-max-name="{{ max_name }}" data-max-message="{{ max_message }}">
-    <form method="post" action="/entries">
-      <input name="name" placeholder="Your first name" maxlength="{{ max_name }}" />
-      <textarea name="message" placeholder="Say hello (made-up words only, this is public)" maxlength="{{ max_message }}" required></textarea>
-      <button type="submit">Sign the guestbook</button>
-    </form>
-    {% for e in entries %}
-    <div class="entry"><strong>{{ e.name }}</strong>: {{ e.message }}</div>
-    {% endfor %}
+    <!-- React (web/src/main.tsx) takes over this box and shows the screen for this address. -->
+    <div id="app">
+      {% if not assets.scripts %}
+      <div class="not-built">
+        <h1>⭐ Light the Tree</h1>
+        <p>The screens aren't built yet. In a terminal, run <code>cd web</code>,
+          <code>npm install</code>, then <code>npm run build</code>, and refresh this page.</p>
+      </div>
+      {% endif %}
     </div>
   </body>
 </html>

@@ -1,7 +1,7 @@
 """All the words on the starter page live here, so they're easy to change (or re-theme next year)."""
 
 THEME = {
-    "event_name": "DevConnect Christmas Hackathon",
+    "event_name": "Light the Tree",
     "greeting": "⭐ Your app is live!",
     "tagline": "Follow the Star: this is your starting point. Make it yours.",
     "next_steps": [

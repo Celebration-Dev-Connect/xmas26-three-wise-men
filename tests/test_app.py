@@ -26,7 +26,6 @@ def test_guestbook_saves_and_shows_entries(tmp_path):
     c = client(tmp_path)
     post = c.post("/entries", data={"name": "Ana", "message": "Merry Christmas"}, follow_redirects=False)
     assert post.status_code == 303
-    assert "Merry Christmas" in c.get("/").text
     assert c.get("/api/entries").json()[0]["name"] == "Ana"
 
 
@@ -53,5 +52,9 @@ def test_page_links_to_the_built_browser_files(tmp_path):
     assert c.get("/static/assets/main-abc.js").status_code == 200
 
 
-def test_page_has_the_box_react_mounts_into(tmp_path):
-    assert '<div id="app"' in client(tmp_path).get("/").text
+def test_every_screen_has_the_box_react_mounts_into(tmp_path):
+    c = client(tmp_path)
+    for address in ("/", "/add", "/staff"):
+        res = c.get(address)
+        assert res.status_code == 200
+        assert '<div id="app"' in res.text

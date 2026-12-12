@@ -1,7 +1,196 @@
-/* Styles added by the Node build. The page's basic styles are still in app/templates/index.html,
-   so it looks right even before you've built this folder. */
-.entry.is-new { animation: arrive 1.2s ease-out; }
+:root {
+  --night: #0b1d33;
+  --night-2: #132a47;
+  --line: #2a4566;
+  --cream: #f5f1e6;
+  --gold: #f6c945;
+  --muted: #a9b8cc;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--night);
+  color: var(--cream);
+  line-height: 1.5;
+}
+
+h1, h2, p { margin: 0; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  color: var(--night);
+  font-weight: 700;
+  font-size: 0.8em;
+}
+
+.primary {
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: var(--gold);
+  color: var(--night);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* ---------- Phone page ---------- */
+
+.post-page {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+.post-page h1 { color: var(--gold); font-size: 1.9rem; }
+.post-page .lead { color: var(--muted); margin: 0.25rem 0 1.5rem; }
+.post-page form { display: grid; gap: 1.1rem; }
+.post-page label { display: grid; gap: 0.35rem; font-weight: 600; }
+.post-page input,
+.post-page textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--night-2);
+  color: var(--cream);
+  font-size: 1rem; /* 16px or more stops phones zooming in */
+  resize: vertical;
+}
+.post-page .counter { justify-self: end; color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.post-page .note { color: var(--muted); font-size: 0.9rem; text-align: center; }
+.post-page .error { color: #ffb4ab; }
+
+.kind-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.kind {
+  display: grid;
+  gap: 0.15rem;
+  justify-items: center;
+  padding: 0.7rem 0.25rem;
+  border: 2px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--night-2);
+  color: var(--cream);
+  font-weight: 600;
+}
+.kind span { font-size: 1.5rem; }
+.kind.is-chosen { border-color: var(--kind-color); box-shadow: inset 0 0 0 1px var(--kind-color); }
+
+.sent { display: grid; gap: 1rem; justify-items: center; text-align: center; padding-top: 4rem; }
+.sent h1 { font-size: 2.2rem; }
+.sent-ornament {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  box-shadow: 0 0 2.5rem rgb(246 201 69 / 45%);
+  animation: swing 2.4s ease-in-out infinite;
+  transform-origin: 50% -1.5rem;
+}
+@keyframes swing {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+
+/* ---------- Staff page ---------- */
+
+.staff-page { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+.staff-page header { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline; justify-content: space-between; }
+.staff-page h1 { color: var(--gold); font-size: 1.5rem; }
+.staff-page nav { display: flex; gap: 1rem; }
+.staff-page a { color: var(--cream); }
+.staff-page h2 { font-size: 1.1rem; margin: 2rem 0 0.75rem; }
+.staff-page ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.staff-page .empty { color: var(--muted); }
+.staff-page details { margin-top: 2rem; }
+.staff-page summary { cursor: pointer; color: var(--muted); margin-bottom: 0.75rem; }
+
+.staff-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--night-2);
+}
+.staff-card > div:first-child { flex: 1 1 16rem; }
+.staff-card .meta { margin-left: 0.6rem; color: var(--muted); font-size: 0.85rem; }
+.staff-card p { margin-top: 0.4rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+.staff-card .actions { display: flex; gap: 0.5rem; }
+.staff-card button {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--cream);
+  font-weight: 600;
+}
+.staff-card button.approve { background: #2f9e63; border-color: #2f9e63; color: #fff; }
+
+/* ---------- Big screen ---------- */
+
+.tree-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 3vw;
+  height: 100vh;
+  padding: 3vh 4vw;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 45%, #17365c 0%, var(--night) 60%);
+}
+.tree-wrap { display: grid; place-items: center; min-height: 0; }
+.tree { height: 94vh; max-width: 100%; }
+.tree .star { filter: drop-shadow(0 0 14px rgb(246 201 69 / 80%)); }
+.tree .ornament { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%)); }
+.tree .glow { opacity: 0.35; animation: pulse 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 0.5; transform: scale(1.1); }
+}
+
+.tree-page aside { display: flex; flex-direction: column; justify-content: center; gap: 3.5vh; min-width: 0; }
+.tree-page h1 { color: var(--gold); font-size: clamp(2rem, 4.4vw, 5rem); line-height: 1.1; }
+.tree-page .count { color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.8rem); margin-top: -2vh; }
+
+.featured {
+  margin: 0;
+  padding: 2.5vh 2vw;
+  border-left: 0.5vw solid;
+  border-radius: 0 1rem 1rem 0;
+  background: rgb(255 255 255 / 6%);
+  min-height: 30vh;
+  animation: arrive 0.7s ease-out;
+}
+.featured .badge { font-size: clamp(0.9rem, 1.2vw, 1.4rem); }
+.featured p { margin-top: 1.5vh; font-size: clamp(1.4rem, 2.7vw, 3.2rem); line-height: 1.25; overflow-wrap: anywhere; }
+.featured footer { margin-top: 1.5vh; color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.9rem); }
+.featured footer::before { content: "— "; }
+.featured-empty { font-size: clamp(1.4rem, 2.4vw, 2.8rem); color: var(--muted); min-height: 30vh; }
 @keyframes arrive {
-  from { background: #f6c94533; }
-  to { background: transparent; }
+  from { opacity: 0; transform: translateY(1.5vh); }
+  to { opacity: 1; transform: none; }
+}
+
+.join { display: flex; align-items: center; gap: 2vw; }
+.join .qr { padding: 0.5rem; border-radius: 0.8rem; background: #fff; line-height: 0; }
+.join .qr svg { width: clamp(7rem, 11vw, 13rem); height: auto; }
+.join strong { font-size: clamp(1.3rem, 2.2vw, 2.6rem); color: var(--gold); }
+.join p { font-size: clamp(1rem, 1.4vw, 1.6rem); color: var(--muted); }
+
+@media (max-width: 800px) {
+  .tree-page { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  .tree { height: 60vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
 }
