@@ -103,14 +103,6 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         except ValueError as error:
             return PlainTextResponse(str(error), status_code=400)
         return RedirectResponse("/", status_code=303)
-
-    @app.post("/users")
-    def post_user(name: str = Form(""), email: str=Form(""), ip: str = Form("")):
-        try:
-            add_user(engine, name, email, ip)
-        except ValueError as error:
-            return PlainTextResponse(str(error), status_code=400)
-        return RedirectResponse("/", status_code=303)
     
     @app.post("/entryApproval")
     def post_entryApproval(approved: bool = Form("")):
@@ -119,13 +111,6 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         except ValueError as error:
             return PlainTextResponse(str(error), status_code=400)
         return RedirectResponse("/", status_code=303)
-
-    @app.get("/api/users")
-    def api_users():
-        return [
-            {"id": e.id, "name": e.name, "email": e.email, "createdDate": e.createdDate.isoformat()}
-            for e in list_users(engine)
-        ]
 
     # The same data as JSON, to build on.
     @app.get("/api/entries")
@@ -148,10 +133,6 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
             for e in list_approvedEntries(engine)
         ]
-
-    @app.get("/api/hello")
-    def hello():
-        return {"message": THEME["greeting"]}
 
     return app
 

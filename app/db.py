@@ -16,7 +16,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 class Base(DeclarativeBase):
     pass
 
-
 class Entry(Base):
     """Your tables. Add columns or new classes here; they're created on startup."""
 
@@ -27,35 +26,6 @@ class Entry(Base):
     message: Mapped[str] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
-    )
-
-class Users(Base):
-
-    __tablename__ = "users"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(100))
-    email: Mapped[str] = mapped_column(String(150))
-    ip: Mapped[str] = mapped_column(String(45))
-    createdDate: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
-    )
-
-class RequestType(Base):
-    __tablename__ = "requestType"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    type: Mapped[str] = mapped_column(String(50))
-
-class Requests(Base):
-    __tablename__ = "requests"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    userID: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable = False)
-    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestTypes.id", ondelete="CASCADE"), nullable=True)
-    request: Mapped[str] = mapped_column(String(50))
-    createdDate: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
     )
 
 class EntryApproval(Base):
@@ -86,3 +56,33 @@ def open_db(url: str | None = None) -> Engine:
     engine = create_engine(database_url(url), pool_pre_ping=True)
     Base.metadata.create_all(engine)
     return engine
+
+#old models
+
+#class Users(Base):
+#    __tablename__ = "users"
+#
+#    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+#    name: Mapped[str] = mapped_column(String(100))
+#    email: Mapped[str] = mapped_column(String(150))
+#    ip: Mapped[str] = mapped_column(String(45))
+#    createdDate: Mapped[datetime] = mapped_column(
+#        DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
+#    )
+
+#class RequestType(Base):
+#    __tablename__ = "requestType"
+#
+#    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+#    type: Mapped[str] = mapped_column(String(50))
+
+#class Requests(Base):
+#    __tablename__ = "requests"
+#
+#    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+#    userID: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable = False)
+#    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestTypes.id", ondelete="CASCADE"), nullable=True)
+#    request: Mapped[str] = mapped_column(String(50))
+#    createdDate: Mapped[datetime] = mapped_column(
+#        DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
+#    )
