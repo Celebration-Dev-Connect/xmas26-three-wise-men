@@ -380,6 +380,13 @@ h1 {
 }
 .staff-page nav a:hover,
 .staff-page nav button:hover { border-color: var(--gold); color: var(--gold); }
+/* The snow switch: a little sliding knob, gold when on */
+.staff-page nav .switch { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--cream); border-color: var(--field-line); }
+.switch i { position: relative; width: 2.1rem; height: 1.15rem; border-radius: 999px; background: rgb(255 255 255 / 22%); transition: background 0.15s ease; }
+.switch i::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--cream); transition: transform 0.15s ease; }
+.switch[aria-checked="true"] i { background: var(--gold-deep); }
+.switch[aria-checked="true"] i::after { transform: translateX(0.95rem); }
+.switch span { min-width: 1.6rem; text-align: left; }
 .staff-signin { display: grid; align-content: center; }
 .staff-signin header { margin-top: 0; }
 
@@ -392,6 +399,10 @@ h1 {
 
 .staff-page h2 { font-family: var(--serif); font-size: 1.6rem; font-weight: 600; margin: 2.2rem 0 0.8rem; }
 .staff-page ul { display: grid; gap: 0.6rem; }
+.section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin: 2.2rem 0 0.8rem; }
+.section-head h2 { margin: 0; }
+.approve-all { padding: 0.5rem 1rem; border: 1px solid #5fd39a; border-radius: 999px; background: rgb(24 120 75 / 25%); color: #c9f5de; font-weight: 600; font-size: 0.9rem; }
+.approve-all:not(:disabled):hover { background: rgb(24 120 75 / 45%); }
 .staff-page .empty { color: var(--muted); }
 .staff-page details { margin-top: 2.2rem; }
 .staff-page summary { cursor: pointer; color: var(--muted); margin-bottom: 0.8rem; }
@@ -410,6 +421,8 @@ h1 {
 .staff-card .words { flex: 1 1 15rem; min-width: 0; }
 .staff-card p { font-size: 1.08rem; overflow-wrap: anywhere; }
 .staff-card .meta { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.85rem; }
+.ai-note { display: inline-block; margin-top: 0.4rem; padding: 0.15rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.8rem; }
+.ai-note.is-flagged { border-color: #ffc46b; background: rgb(255 196 107 / 12%); color: #ffd699; font-weight: 600; }
 .staff-card .actions { display: flex; gap: 0.5rem; margin-left: auto; }
 .staff-card button {
   padding: 0.55rem 1rem;

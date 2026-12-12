@@ -5,16 +5,20 @@ from pathlib import Path
 import time
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Form, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
 
-from app import posts, staff
+from app.env import load_env_file
+
+load_env_file()  # settings from .env on a laptop; must run before the rest of the app loads
+
+from app import moderation, posts, settings, staff  # noqa: E402
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
@@ -27,6 +31,16 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 MAX_POSTS_PER_MINUTE = 120
+
+
+class ApproveMany(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ids: list[int] = Field(max_length=1000)
+
+
+class NewSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    snow: bool
 
 
 class NewStatus(BaseModel):
@@ -76,14 +90,18 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
 
     # A guest sends a post from the phone page. It waits for staff before it shows anywhere.
     @app.post("/api/posts", status_code=201)
-    def create_post(new: NewPost):
+    def create_post(new: NewPost, later: BackgroundTasks):
         # A cap on new posts per minute, across everyone, so a script can't flood the staff page.
         now = time.monotonic()
         recent_posts[:] = [t for t in recent_posts if now - t < 60]
         if len(recent_posts) >= MAX_POSTS_PER_MINUTE:
             return JSONResponse({"detail": "Lots of people are posting. Try again in a minute."}, status_code=429)
         recent_posts.append(now)
-        return posts.add_post(engine, new)
+        post = posts.add_post(engine, new)
+        # After the guest has their answer, the AI helper reads the post and leaves a note for
+        # staff (app/moderation.py). Only the kind and message are sent, never the name or email.
+        later.add_task(moderation.review_and_save, engine, post["id"], new.kind, new.message)
+        return post
 
     # The big screen: approved posts only, and never anyone's email.
     @app.get("/api/posts")
@@ -95,6 +113,13 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     def all_posts(person: dict = Depends(staff.require_staff)):
         return posts.list_all(engine)
 
+    # Staff press "put all the AI passed on the tree". Only the posts they were looking at
+    # (ids) are considered, and only those still waiting that the AI helper read and did not
+    # flag. Flagged posts, and posts the AI never read, stay waiting for a person.
+    @app.post("/api/staff/posts/approve-passed")
+    def approve_passed(body: ApproveMany, person: dict = Depends(staff.require_staff)):
+        return {"approved": posts.approve_passed(engine, body.ids)}
+
     # Staff put a post on the tree ("approved"), remove it ("rejected") or move it back ("pending").
     @app.post("/api/staff/posts/{post_id}/status")
     def change_status(post_id: int, body: NewStatus, person: dict = Depends(staff.require_staff)):
@@ -102,6 +127,16 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         if post is None:
             return JSONResponse({"detail": "There's no post with that number."}, status_code=404)
         return post
+
+    # Switches for every screen (app/settings.py). Anyone can read them, since every screen
+    # needs to know whether to show snow; only staff can change them.
+    @app.get("/api/settings")
+    def read_settings():
+        return settings.read_settings(engine)
+
+    @app.post("/api/staff/settings")
+    def change_settings(body: NewSettings, person: dict = Depends(staff.require_staff)):
+        return settings.save_setting(engine, "snow", body.snow)
 
     # Staff sign-in, checked against Planning Center (see app/staff.py). The /staff page itself
     # is public; it shows the sign-in form until /api/staff/me says who you are.

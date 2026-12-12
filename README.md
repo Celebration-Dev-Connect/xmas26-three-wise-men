@@ -146,6 +146,34 @@ Every screen works with a keyboard and a screen reader, and the colours are chec
   breaks that, or if a picture is added without a description.
 - Animations stop for people who ask their device for reduced motion.
 
+## The snow switch
+
+The staff page has a "Snow" switch. On (the default), snow falls on every screen; off, it
+stops everywhere within a few seconds, with no refresh needed on the big screen. Only signed-in
+staff can flip it, and the choice is saved in the database (`app/settings.py`).
+
+## The AI helper
+
+When a guest sends a post, an AI model reads it and leaves a note for staff on `/staff`:
+"looks fine", or "take a closer look" with a reason (swearing, an advert, someone's private
+details, a guest who may need pastoral follow-up). Staff still decide every post; the AI never
+puts anything on the tree or takes it off. The code is `app/moderation.py`.
+
+- **The key** is the repo secret `LLM_API_KEY` (Settings → Secrets and variables → Actions).
+  The Deploy workflow hands it to the app. With no key the helper is off and posts arrive
+  without a note.
+- **Which AI:** OpenAI by default (`gpt-5.4-nano`). Any service that speaks the same "chat
+  completions" format works: change `DEFAULT_BASE_URL` and `DEFAULT_MODEL` in `app/moderation.py`.
+- **Try it locally:** copy `.env.example` to `.env`, put your key after `LLM_API_KEY=`, and
+  run `./launchpad dev`. `.env` stays on your laptop: it is never saved to GitHub.
+- **Privacy:** only the kind and the message go to the AI service. Names and emails never do,
+  and neither the key nor a guest's words are written to the logs.
+- **Approve in one go:** the staff page has an "Approve AI-passed (N)" button. It
+  approves only the waiting posts on screen that the AI read and did not flag. Flagged posts,
+  and posts the AI never read, stay for a person to decide.
+- The guest gets their "Thank you" straight away; the AI reads the post afterwards, so the
+  note appears on the staff page a few seconds later.
+
 ## Secrets and input checks
 
 **No secrets in the repo.** Passwords, keys and tokens never go in code. The deployed app gets its

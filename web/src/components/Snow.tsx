@@ -1,6 +1,49 @@
 // Gently falling snow behind a screen. Purely decoration.
+// Staff can turn it off for every screen from the staff page (see app/settings.py).
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
+
+const CHECK_EVERY_MS = 5000;
+
+/** Reads the snow switch. Snow is on until we hear otherwise, and stays on if we can't ask. */
+export async function isSnowOn(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/settings");
+    if (!res.ok) return true;
+    return (await res.json()).snow !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Staff only: turn the snow on or off everywhere. */
+export async function setSnow(on: boolean): Promise<boolean> {
+  const res = await fetch("/api/staff/settings", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ snow: on }),
+  });
+  if (!res.ok) throw new Error("Couldn't change the snow. Try again.");
+  return (await res.json()).snow !== false;
+}
+
+/** Whether snow should fall right now. Checks again every few seconds, so a screen that is
+ *  already open (the big one in the lobby) follows the staff switch without a refresh. */
+export function useSnowSwitch() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    let stopped = false;
+    const check = () => void isSnowOn().then((value) => !stopped && setOn(value));
+    check();
+    const timer = setInterval(check, CHECK_EVERY_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, []);
+  return [on, setOn] as const;
+}
 
 // Always the same "random" numbers, so the snow doesn't jump when the screen redraws.
 function randomNumbers(seed: number) {
@@ -14,6 +57,8 @@ function randomNumbers(seed: number) {
 }
 
 export const Snow = memo(function Snow({ flakes = 60 }: { flakes?: number }) {
+  const [on] = useSnowSwitch();
+  if (!on) return null;
   const random = randomNumbers(7);
   return (
     <div className="snow" aria-hidden="true">
