@@ -16,6 +16,7 @@ see the whole church's gratitude together.
 - Post from your phone with a QR code
 - Staff approve posts before they appear, so the screen stays safe
 - Could work for other moments too: Easter, a thanksgiving wall, baptism Sunday
+- Dark mode by included
 
 ---
 
