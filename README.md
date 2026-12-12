@@ -20,6 +20,7 @@ You'll change it into your project, one small step at a time. It's written in Py
 | `app/main.py` | The addresses your app answers (`/`, `/entries`, `/api/…`) | Add a new page |
 | `app/entries.py` | Saving and reading guestbook messages | Change what gets saved or how it's listed |
 | `app/db.py` | The database tables | Save a new kind of thing |
+| `web/src/` | The React code that runs in the browser (TypeScript) | Make the page interactive |
 | `tests/` | Small checks that run before every deploy | Make sure something keeps working |
 | `Dockerfile` | How the Launchpad packages your app to put it online | Usually never |
 
@@ -42,6 +43,28 @@ You'll change it into your project, one small step at a time. It's written in Py
 
 5. Put it online: `./launchpad deploy` (or **Actions → Deploy → Run workflow** on GitHub). About
    4–5 minutes later you get a link. Open it on your phone and show a host! 🎉
+
+## The React part (`web/`)
+
+Python is the app: it serves the pages, the JSON, and the database. The `web/` folder is a small
+Node project that uses **Vite** to bundle React code into `app/static/`, and the Python page loads
+it from there. Node only runs when building; nothing from Node runs online.
+
+To work on it, keep `./launchpad dev` running in one terminal, and in a second one:
+
+```sh
+cd web
+npm install      # first time only
+npm run dev      # rebuilds every time you save a file in web/src
+```
+
+Then refresh the browser to see your change.
+
+- `web/src/main.tsx` puts the root React component, `App` (`web/src/App.tsx`), into the
+  `<div id="app">` box on the page.
+- `web/src/Guestbook.tsx` is the guestbook inside it. It talks to Python through `/api/entries`.
+- The page still works without the build (as plain HTML), which is why the tests don't need Node.
+- Deploys build `web/` for you inside the `Dockerfile`. `app/static/` is not saved to GitHub.
 
 ## Next steps, in small bites
 

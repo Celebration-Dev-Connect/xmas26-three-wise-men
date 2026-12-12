@@ -14,7 +14,9 @@
       button { background: #f6c945; color: #0b1d33; font-weight: 600; cursor: pointer; }
       .entry { border-top: 1px solid #2a4566; padding: 0.5rem 0; }
     </style>
-  </head>
+    {% for href in assets.styles %}<link rel="stylesheet" href="{{ href }}" />
+    {% endfor %}{% for src in assets.scripts %}<script type="module" src="{{ src }}"></script>
+    {% endfor %}</head>
   <body>
     <h1>{{ theme.greeting }}</h1>
     <p>{{ theme.tagline }}</p>
@@ -23,6 +25,8 @@
     </ol>
 
     <h2>Guestbook</h2>
+    <!-- If the browser files from web/ are built, React takes over this box (web/src/main.tsx). -->
+    <div id="app" data-max-name="{{ max_name }}" data-max-message="{{ max_message }}">
     <form method="post" action="/entries">
       <input name="name" placeholder="Your first name" maxlength="{{ max_name }}" />
       <textarea name="message" placeholder="Say hello (made-up words only, this is public)" maxlength="{{ max_message }}" required></textarea>
@@ -31,5 +35,6 @@
     {% for e in entries %}
     <div class="entry"><strong>{{ e.name }}</strong>: {{ e.message }}</div>
     {% endfor %}
+    </div>
   </body>
 </html>

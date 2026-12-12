@@ -1,0 +1,7 @@
+/* Styles added by the Node build. The page's basic styles are still in app/templates/index.html,
+   so it looks right even before you've built this folder. */
+.entry.is-new { animation: arrive 1.2s ease-out; }
+@keyframes arrive {
+  from { background: #f6c94533; }
+  to { background: transparent; }
+}

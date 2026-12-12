@@ -28,3 +28,30 @@ def test_guestbook_saves_and_shows_entries(tmp_path):
     assert post.status_code == 303
     assert "Merry Christmas" in c.get("/").text
     assert c.get("/api/entries").json()[0]["name"] == "Ana"
+
+
+def test_page_works_before_the_browser_files_are_built(tmp_path):
+    app = create_app(open_db(f"sqlite:///{tmp_path}/test.db"), static_dir=tmp_path / "not-built")
+    c = TestClient(app)
+    assert c.get("/").status_code == 200
+    assert "/static/" not in c.get("/").text
+    assert c.get("/static/assets/main.js").status_code == 404
+
+
+def test_page_links_to_the_built_browser_files(tmp_path):
+    static = tmp_path / "static"
+    (static / ".vite").mkdir(parents=True)
+    (static / "assets").mkdir()
+    (static / "assets" / "main-abc.js").write_text("console.log('hi')")
+    (static / ".vite" / "manifest.json").write_text(
+        '{"src/main.tsx": {"file": "assets/main-abc.js", "css": ["assets/main-abc.css"]}}'
+    )
+    c = TestClient(create_app(open_db(f"sqlite:///{tmp_path}/test.db"), static_dir=static))
+    page = c.get("/").text
+    assert '<script type="module" src="/static/assets/main-abc.js">' in page
+    assert '<link rel="stylesheet" href="/static/assets/main-abc.css"' in page
+    assert c.get("/static/assets/main-abc.js").status_code == 200
+
+
+def test_page_has_the_box_react_mounts_into(tmp_path):
+    assert '<div id="app"' in client(tmp_path).get("/").text

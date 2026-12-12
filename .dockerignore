@@ -8,3 +8,5 @@ Dockerfile
 tests
 .pytest_cache
 .env*
+web/node_modules
+app/static
