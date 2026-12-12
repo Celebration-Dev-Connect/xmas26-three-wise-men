@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { api, MAX_MESSAGE, MAX_NAME, type Kind } from "../api.ts";
+import { BaubleIcon } from "../components/Bauble.tsx";
+import { Snow } from "../components/Snow.tsx";
 import { KIND_ORDER, KINDS } from "../kinds.ts";
 
 export function PostPage() {
@@ -27,74 +29,83 @@ export function PostPage() {
     }
   }
 
-  if (sent) {
-    return (
-      <main className="post-page">
+  return (
+    <main className="post-page">
+      <Snow flakes={26} />
+
+      <div className="hanger" aria-hidden="true">
+        <i />
+        <BaubleIcon kind={kind} size={sent ? 84 : 58} />
+      </div>
+
+      {sent ? (
         <div className="sent">
-          <div className="sent-ornament" style={{ background: KINDS[kind].color }} />
-          <h1>Thank you!</h1>
-          <p>Your ornament will appear on the tree in the lobby in a moment.</p>
+          <h1>Thank you</h1>
+          <p>Your ornament is on its way to the tree. Watch for it on the big screen in a moment.</p>
           <button type="button" className="primary" onClick={() => setSent(false)}>
             Add another
           </button>
         </div>
-      </main>
-    );
-  }
+      ) : (
+        <>
+          <header>
+            <p className="eyebrow">Christmas Eve</p>
+            <h1>Light the Tree</h1>
+            <p className="lead">Hang an ornament on the tree in the lobby.</p>
+          </header>
 
-  return (
-    <main className="post-page">
-      <h1>⭐ Light the Tree</h1>
-      <p className="lead">Add an ornament to the tree in the lobby.</p>
+          <form onSubmit={send}>
+            <div className="kind-picker" role="radiogroup" aria-label="What kind of ornament?">
+              {KIND_ORDER.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === option}
+                  className={kind === option ? "kind is-chosen" : "kind"}
+                  style={{ "--kind": KINDS[option].color } as React.CSSProperties}
+                  onClick={() => setKind(option)}
+                >
+                  <BaubleIcon kind={option} size={30} />
+                  {KINDS[option].label}
+                </button>
+              ))}
+            </div>
 
-      <form onSubmit={send}>
-        <div className="kind-picker" role="radiogroup" aria-label="What kind of ornament?">
-          {KIND_ORDER.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={kind === option}
-              className={kind === option ? "kind is-chosen" : "kind"}
-              style={{ "--kind-color": KINDS[option].color } as React.CSSProperties}
-              onClick={() => setKind(option)}
-            >
-              <span aria-hidden="true">{KINDS[option].emoji}</span>
-              {KINDS[option].label}
+            <label>
+              {KINDS[kind].prompt}
+              <textarea
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                maxLength={MAX_MESSAGE}
+                rows={4}
+                required
+              />
+              <span className="counter">
+                {message.length}/{MAX_MESSAGE}
+              </span>
+            </label>
+
+            <label>
+              <span>
+                Your first name <em>(optional)</em>
+              </span>
+              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={MAX_NAME} autoComplete="given-name" />
+            </label>
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="primary" disabled={sending || !message.trim()}>
+              {sending ? "Sending…" : "Hang my ornament"}
             </button>
-          ))}
-        </div>
-
-        <label>
-          {KINDS[kind].prompt}
-          <textarea
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={MAX_MESSAGE}
-            rows={4}
-            required
-          />
-          <span className="counter">
-            {message.length}/{MAX_MESSAGE}
-          </span>
-        </label>
-
-        <label>
-          Your first name (optional)
-          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={MAX_NAME} />
-        </label>
-
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <button type="submit" className="primary" disabled={sending || !message.trim()}>
-          {sending ? "Sending…" : "Hang my ornament"}
-        </button>
-        <p className="note">A staff member reads each one before it goes on the screen.</p>
-      </form>
+            <p className="note">A staff member reads each one before it goes on the screen.</p>
+          </form>
+        </>
+      )}
     </main>
   );
 }
