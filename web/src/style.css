@@ -343,7 +343,20 @@ h1 {
   text-decoration: none;
   font-size: 0.9rem;
 }
-.staff-page nav a:hover { border-color: var(--gold); color: var(--gold); }
+.staff-page nav button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.staff-page nav a:hover,
+.staff-page nav button:hover { border-color: var(--gold); color: var(--gold); }
+.staff-signin { display: grid; align-content: center; }
+.staff-signin header { margin-top: 0; }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
 .stats div { padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--glass); }

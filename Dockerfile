@@ -20,6 +20,11 @@ COPY app ./app
 COPY --from=web /build/app/static ./app/static
 
 RUN useradd --create-home appuser
+
+# Practice Planning Center (https://github.com/Celebration-Dev-Connect/pco-practice-api)
+COPY --from=ghcr.io/celebration-dev-connect/pco-practice-api:1 /pco /pco
+COPY pco-data /pco/data
+
 USER appuser
 EXPOSE 8080
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+CMD ["/pco/with-pco", "sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

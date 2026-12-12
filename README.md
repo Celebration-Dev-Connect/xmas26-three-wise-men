@@ -108,6 +108,22 @@ yet. `api.ts` lists the Python routes to build; once they exist, only that file 
 Your database is a file in `.data/` on your laptop. When deployed, your team gets its own real
 database automatically. **Use made-up data only:** your app's link is public.
 
+## Staff sign-in (Planning Center)
+
+`/staff` asks for an email, and the server (`app/staff.py`) checks it with Planning Center.
+Only people Planning Center marks as staff get in: a site administrator, or a People "Editor"
+or "Manager". We use the **Practice Planning Center** (an invented church, see `PCO.md`),
+never the real one.
+
+- Run it next to the app: `npx -y github:Celebration-Dev-Connect/pco-practice-api`
+  (the deployed app starts it by itself).
+- Practice staff to sign in with: `mary.example@example.com`, `rachel.dubois@example.com`,
+  `nathan.keller@example.org`. Add more in `pco-data/people/Person.json` by setting
+  `"people_permissions": "Editor"`, then run the `check` command from `PCO.md`.
+- To protect a new staff-only route: `person: dict = Depends(staff.require_staff)`.
+- The practice server has no passwords, so the email alone signs you in. Fine for the demo;
+  with real Planning Center, use "Sign in with Planning Center" (OAuth) instead.
+
 ## Secrets and input checks
 
 **No secrets in the repo.** Passwords, keys and tokens never go in code. The deployed app gets its

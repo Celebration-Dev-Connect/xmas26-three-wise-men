@@ -1,9 +1,12 @@
-// The staff page: read each new post, then put it on the tree or remove it.
+// The staff page: sign in with Planning Center, then read each new post and put it on the
+// tree or remove it.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Post, type Status } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
+import { Snow } from "../components/Snow.tsx";
 import { KINDS } from "../kinds.ts";
+import { currentStaff, signIn, signOut, type StaffMember } from "../staffAuth.ts";
 import { usePolling } from "../usePolling.ts";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -24,7 +27,88 @@ function PostCard({ post, children }: { post: Post; children: React.ReactNode })
   );
 }
 
+function SignIn({ onSignedIn }: { onSignedIn: (member: StaffMember) => void }) {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      onSignedIn(await signIn(email));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Couldn't sign in. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="post-page staff-signin">
+      <Snow />
+      <header>
+        <p className="eyebrow">Staff</p>
+        <h1>Sign in</h1>
+        <p className="lead">Use the email on your Planning Center profile.</p>
+      </header>
+      <form onSubmit={submit} noValidate>
+        <label>
+          Email
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+            maxLength={254}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={busy || !email.trim()}>
+          {busy ? "Checking…" : "Sign in"}
+        </button>
+        <p className="note">Only staff in Planning Center can review posts.</p>
+      </form>
+    </main>
+  );
+}
+
 export function StaffPage() {
+  // undefined = still checking, null = not signed in
+  const [member, setMember] = useState<StaffMember | null | undefined>(undefined);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    currentStaff()
+      .then(setMember)
+      .catch((error: Error) => setProblem(error.message));
+  }, []);
+
+  if (problem) return <main className="staff-page">{problem}</main>;
+  if (member === undefined) return <main className="staff-page">Loading…</main>;
+  if (member === null) return <SignIn onSignedIn={setMember} />;
+  return (
+    <Review
+      member={member}
+      onSignOut={async () => {
+        await signOut();
+        setMember(null);
+      }}
+    />
+  );
+}
+
+function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => void }) {
   const { data: posts, refresh } = usePolling(() => api.listAll());
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -48,12 +132,15 @@ export function StaffPage() {
     <main className="staff-page">
       <header>
         <div>
-          <p className="eyebrow">Staff</p>
+          <p className="eyebrow">Staff · {member.name}</p>
           <h1>Light the Tree</h1>
         </div>
         <nav>
           <a href="/">Big screen</a>
           <a href="/add">Phone page</a>
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
         </nav>
       </header>
 
