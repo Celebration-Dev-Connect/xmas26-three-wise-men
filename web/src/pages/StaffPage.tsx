@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, type Post, type Status } from "../api.ts";
+import { BaubleIcon } from "../components/Bauble.tsx";
 import { KINDS } from "../kinds.ts";
 import { usePolling } from "../usePolling.ts";
 
@@ -10,14 +11,12 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "nume
 function PostCard({ post, children }: { post: Post; children: React.ReactNode }) {
   return (
     <li className="staff-card">
-      <div>
-        <span className="badge" style={{ background: KINDS[post.kind].color }}>
-          {KINDS[post.kind].label}
-        </span>
-        <span className="meta">
-          {post.name || "No name"} · {time(post.createdAt)}
-        </span>
+      <BaubleIcon kind={post.kind} size={26} />
+      <div className="words">
         <p>{post.message}</p>
+        <span className="meta">
+          {KINDS[post.kind].label} · {post.name || "No name"} · {time(post.createdAt)}
+        </span>
       </div>
       <div className="actions">{children}</div>
     </li>
@@ -47,15 +46,33 @@ export function StaffPage() {
   return (
     <main className="staff-page">
       <header>
-        <h1>Light the Tree: staff</h1>
+        <div>
+          <p className="eyebrow">Staff</p>
+          <h1>Light the Tree</h1>
+        </div>
         <nav>
           <a href="/">Big screen</a>
           <a href="/add">Phone page</a>
         </nav>
       </header>
 
+      <dl className="stats">
+        <div>
+          <dt>Waiting</dt>
+          <dd>{waiting.length}</dd>
+        </div>
+        <div>
+          <dt>On the tree</dt>
+          <dd>{onTree.length}</dd>
+        </div>
+        <div>
+          <dt>Removed</dt>
+          <dd>{removed.length}</dd>
+        </div>
+      </dl>
+
       <section>
-        <h2>Waiting for you ({waiting.length})</h2>
+        <h2>Waiting for you</h2>
         {waiting.length === 0 && <p className="empty">Nothing waiting. New posts show up here on their own.</p>}
         <ul>
           {waiting.map((post) => (
@@ -72,7 +89,7 @@ export function StaffPage() {
       </section>
 
       <section>
-        <h2>On the tree ({onTree.length})</h2>
+        <h2>On the tree</h2>
         <ul>
           {onTree.map((post) => (
             <PostCard key={post.id} post={post}>
