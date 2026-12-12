@@ -183,14 +183,6 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         except ValueError as error:
             return PlainTextResponse(str(error), status_code=400)
         return RedirectResponse("/", status_code=303)
-
-    @app.post("/users")
-    def post_user(name: str = Form(""), email: str=Form(""), ip: str = Form("")):
-        try:
-            add_user(engine, name, email, ip)
-        except ValueError as error:
-            return PlainTextResponse(str(error), status_code=400)
-        return RedirectResponse("/", status_code=303)
     
     # Staff only: this lists people's emails.
     @app.get("/api/users")
@@ -233,10 +225,6 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
             for e in list_approvedEntries(engine)
         ]
-
-    @app.get("/api/hello")
-    def hello():
-        return {"message": THEME["greeting"]}
 
     return app
 

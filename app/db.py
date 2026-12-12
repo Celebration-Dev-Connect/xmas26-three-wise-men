@@ -16,7 +16,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 class Base(DeclarativeBase):
     pass
 
-
 class Entry(Base):
     """Your tables. Add columns or new classes here; they're created on startup."""
 
