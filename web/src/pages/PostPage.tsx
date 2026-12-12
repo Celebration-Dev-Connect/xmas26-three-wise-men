@@ -5,6 +5,7 @@ import { api, MAX_EMAIL, MAX_MESSAGE, MAX_NAME, type Kind } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
 import { Snow } from "../components/Snow.tsx";
 import { KIND_ORDER, KINDS } from "../kinds.ts";
+import { checkPost } from "../validation.ts";
 
 export function PostPage() {
   const [kind, setKind] = useState<Kind>("thanks");
@@ -17,10 +18,16 @@ export function PostPage() {
 
   async function send(event: FormEvent) {
     event.preventDefault();
+    // Check it here first, so a guest sees what to fix without waiting for the server.
+    const checked = checkPost({ kind, message, name, email });
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
     setSending(true);
     setError("");
     try {
-      await api.createPost({ kind, message, name, email });
+      await api.createPost(checked.post);
       setSent(true);
       setMessage("");
     } catch (problem) {

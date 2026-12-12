@@ -108,6 +108,24 @@ yet. `api.ts` lists the Python routes to build; once they exist, only that file 
 Your database is a file in `.data/` on your laptop. When deployed, your team gets its own real
 database automatically. **Use made-up data only:** your app's link is public.
 
+## Secrets and input checks
+
+**No secrets in the repo.** Passwords, keys and tokens never go in code. The deployed app gets its
+database address from the Launchpad, and `.env` files are ignored by git. `tests/test_no_secrets.py`
+runs with every deploy and stops it if a file looks like it holds a key, a token, a password or a
+database address with a password in it.
+
+**Everything a guest types is checked twice.**
+
+- In the browser (`web/src/validation.ts`), so they see what to fix straight away.
+- On the server (`app/validation.py`), because a browser can be bypassed. A route that takes a new
+  post declares `post: NewPost` and FastAPI refuses bad input with a clear message.
+
+The rules: the kind must be thanks, praise or prayer; the message is required and at most 140
+characters; the name is optional and at most 30; the email is optional but must look like one;
+invisible control characters are removed; unknown fields and wrong types are refused. Text is
+always shown as plain text, never as HTML.
+
 ## Tests
 
 `./launchpad test` runs the checks in `tests/`. Every deploy runs them first, and if one fails,
