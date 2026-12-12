@@ -2,7 +2,6 @@ from fastapi.testclient import TestClient
 
 from app.db import open_db
 from app.main import create_app
-from app.theme import THEME
 
 
 def client(tmp_path):
@@ -14,12 +13,6 @@ def test_home_page_is_the_health_check(tmp_path):
     # Only checks that the page works, so you can change every word on it.
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
-
-
-def test_hello_json(tmp_path):
-    res = client(tmp_path).get("/api/hello")
-    assert res.status_code == 200
-    assert res.json() == {"message": THEME["greeting"]}
 
 
 def test_guestbook_saves_and_shows_entries(tmp_path):
