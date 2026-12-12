@@ -52,7 +52,7 @@ class Requests(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     userID: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable = False)
-    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestTypes.id", ondelete="CASCADE"), nullable=True)
+    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestType.id", ondelete="CASCADE"), nullable=True)
     request: Mapped[str] = mapped_column(String(50))
     createdDate: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
