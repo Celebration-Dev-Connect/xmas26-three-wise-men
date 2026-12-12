@@ -62,6 +62,7 @@ class EntryApproval(Base):
     __tablename__ = "entryApproval"
 
     id: Mapped[int] = mapped_column(Integer, primary_key = True)
+    entryID: Mapped[int] = mapped_column(Integer, ForeignKey("entry.id", ondelete="CASCADE"))
     reviewed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     createdDate: Mapped[datetime] = mapped_column(

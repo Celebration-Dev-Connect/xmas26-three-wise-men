@@ -16,7 +16,7 @@ from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
 from app.users import add_user, list_users
-from app.entryApproval import add_entryApproval, list_entryApprovals
+from app.entryApproval import add_entryApproval, list_entryApprovalRequests, list_approvedEntries
 from app.theme import THEME
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -135,11 +135,18 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             for e in list_entries(engine)
         ]
 
-    @app.get("/api/entryApprovals")
-    def api_entryApprovals():
+    @app.get("/api/entryApprovalRequests")
+    def api_entryApprovalRequests():
         return [
-            {"id": e.id, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
-            for e in list_entryApprovals(engine)
+            {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
+            for e in list_entryApprovalRequests(engine)
+        ]
+
+    @app.get("/api/entryApprovalRequests")
+    def api_entryApprovedEntryIDs():
+        return [
+            {"id": e.id, "entryID": e.entryID, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
+            for e in list_approvedEntries(engine)
         ]
 
     @app.get("/api/hello")
