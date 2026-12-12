@@ -9,8 +9,16 @@ import { PostPage } from "./pages/PostPage.tsx";
 import { StaffPage } from "./pages/StaffPage.tsx";
 import { TreePage } from "./pages/TreePage.tsx";
 
+// Each screen gets its own title, so browser tabs and screen readers can tell them apart.
+const TITLES: Record<string, string> = {
+  "": "Light the Tree",
+  "/add": "Add your ornament · Light the Tree",
+  "/staff": "Staff · Light the Tree",
+};
+
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, "");
+  document.title = TITLES[path] ?? "Page not found · Light the Tree";
   if (path === "") return <TreePage />;
   if (path === "/add") return <PostPage />;
   if (path === "/staff") return <StaffPage />;

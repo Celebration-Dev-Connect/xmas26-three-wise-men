@@ -124,6 +124,22 @@ never the real one.
 - The practice server has no passwords, so the email alone signs you in. Fine for the demo;
   with real Planning Center, use "Sign in with Planning Center" (OAuth) instead.
 
+## Accessibility
+
+Every screen works with a keyboard and a screen reader, and the colours are checked for contrast.
+
+- **Keyboard:** Tab reaches everything, with a gold ring on whatever has focus. The three
+  ornament kinds work like radio buttons (arrow keys). After sending a post, focus moves to
+  "Thank you"; after a staff action, to the next post. On the big screen, Tab reveals an
+  "Add your ornament" link (a keyboard can't scan a QR code) and a "Pause messages" button.
+- **Alt text:** the tree has a description, decorative pictures (snow, backdrop, icons) are
+  hidden from screen readers, and the big screen carries a hidden list of every message.
+  Staff buttons say which post they act on.
+- **Contrast:** text is at least 4.5:1 against its background, and the edges of boxes you type
+  in are at least 3:1. `tests/test_accessibility.py` fails the deploy if a colour change
+  breaks that, or if a picture is added without a description.
+- Animations stop for people who ask their device for reduced motion.
+
 ## Secrets and input checks
 
 **No secrets in the repo.** Passwords, keys and tokens never go in code. The deployed app gets its

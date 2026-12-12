@@ -18,6 +18,7 @@ export function TreePage() {
   const posts = data ?? [];
   const [featuredId, setFeaturedId] = useState<number | null>(null);
   const [pausing, setPausing] = useState(false); // true during the gap between two messages
+  const [stopped, setStopped] = useState(false); // someone asked the messages to stop changing
   const seenIds = useRef<Set<number> | null>(null);
 
   // A newly approved ornament jumps the queue, so its author sees it right away.
@@ -35,7 +36,7 @@ export function TreePage() {
 
   // Otherwise: show a message for a while, pause with nothing lit, then show the next one.
   useEffect(() => {
-    if (posts.length < 2) return;
+    if (posts.length < 2 || stopped) return;
     const timer = pausing
       ? setTimeout(() => {
           const at = posts.findIndex((p) => p.id === featuredId);
@@ -44,7 +45,7 @@ export function TreePage() {
         }, PAUSE_MS)
       : setTimeout(() => setPausing(true), SHOW_EACH_MS);
     return () => clearTimeout(timer);
-  }, [featuredId, pausing, posts.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [featuredId, pausing, posts.length, stopped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const featured = posts.find((p) => p.id === featuredId) ?? null;
   const postUrl = `${window.location.origin}/add`;
@@ -57,17 +58,39 @@ export function TreePage() {
       <h1 className="visually-hidden">Light the Tree</h1>
 
       <aside className="about">
-        {/* On a phone there is nothing to scan with, so offer a plain link instead of the QR gift. */}
+        {/* A phone has nothing to scan with, and a keyboard can't scan either, so both get a plain
+            link. On a big screen it stays out of sight until someone tabs to it. */}
         <a className="primary add-link" href="/add">
           Add your ornament
         </a>
+        {posts.length > 1 && (
+          <button type="button" className="pause-button" aria-pressed={stopped} onClick={() => setStopped(!stopped)}>
+            {stopped ? "Play messages" : "Pause messages"}
+          </button>
+        )}
       </aside>
 
       <div className="tree-wrap">
         <Tree posts={posts} featuredId={pausing ? null : featuredId} qrUrl={postUrl} />
       </div>
 
-      <aside className="now-showing" aria-live="polite">
+      {/* For screen readers: every message at once, instead of one card that keeps changing. */}
+      <section className="visually-hidden" aria-label="Messages on the tree">
+        {posts.length === 0 ? (
+          <p>No ornaments yet. Be the first to hang one.</p>
+        ) : (
+          <ul>
+            {posts.map((post) => (
+              <li key={post.id}>
+                {KINDS[post.kind].label}: {post.message}
+                {post.name && ` — ${post.name}`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <aside className="now-showing" aria-hidden="true">
         {featured ? (
           <blockquote key={featured.id} className={pausing ? "featured is-leaving" : "featured"} style={{ "--kind": KINDS[featured.kind].color } as React.CSSProperties}>
             <span className="kind-tag">

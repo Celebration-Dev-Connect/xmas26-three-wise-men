@@ -307,7 +307,7 @@ export function Tree({ posts, featuredId, qrUrl }: TreeProps) {
     // Draw the featured ornament last, so its ring sits in front of its neighbours.
     .sort((a, b) => Number(a.post.id === featuredId) - Number(b.post.id === featuredId));
   return (
-    <svg className="tree" viewBox="0 0 800 1000" role="img" aria-label={`Christmas tree with ${posts.length} ornaments`}>
+    <svg className="tree" viewBox="0 0 800 1000" role="img" aria-label={`A snowy Christmas tree with a gold star on top, strings of lights and ${posts.length} glass ornaments: red for thanks, gold for praise, blue for prayer.${qrUrl ? " A gift at its base carries a QR code that opens the page for adding an ornament." : ""}`}>
       <BaubleDefs />
       <Scenery />
       {qrUrl && <QrGift url={qrUrl} />}
@@ -326,7 +326,7 @@ export function Tree({ posts, featuredId, qrUrl }: TreeProps) {
                   <circle className="ornament-ring" r={size * 1.3} fill="none" stroke="#fff1c0" strokeWidth={size * 0.11} />
                 </>
               )}
-              <Bauble kind={post.kind} r={size} />
+              <Bauble kind={post.kind} r={size} variant={post.id} />
             </g>
           </g>
         );

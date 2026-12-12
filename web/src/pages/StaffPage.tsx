@@ -11,9 +11,18 @@ import { usePolling } from "../usePolling.ts";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
+/** What a screen reader says for a button, so "Remove" says which post it removes. */
+const about = (action: string, post: Post) => `${action}: ${KINDS[post.kind].label} from ${post.name || "no name"}, “${post.message}”`;
+
+const DONE: Record<Status, string> = {
+  approved: "Put on the tree.",
+  rejected: "Removed.",
+  pending: "Moved back to waiting.",
+};
+
 function PostCard({ post, children }: { post: Post; children: React.ReactNode }) {
   return (
-    <li className="staff-card">
+    <li className="staff-card" data-post-id={post.id}>
       <BaubleIcon kind={post.kind} size={26} />
       <div className="words">
         <p>{post.message}</p>
@@ -111,12 +120,23 @@ export function StaffPage() {
 function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => void }) {
   const { data: posts, refresh } = usePolling(() => api.listAll());
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [said, setSaid] = useState(""); // read out by screen readers after each action
 
-  async function change(post: Post, status: Status) {
+  async function change(post: Post, status: Status, button: HTMLElement) {
+    // The card is about to move to another list, taking the pressed button with it. Remember
+    // its neighbour, so a keyboard user carries on from the same spot.
+    const card = button.closest("li");
+    const neighbour = (card?.nextElementSibling ?? card?.previousElementSibling)?.getAttribute("data-post-id");
+    const heading = card?.closest("section, details")?.querySelector<HTMLElement>("h2, summary");
     setBusyId(post.id);
     try {
       await api.setStatus(post.id, status);
       await refresh();
+      setSaid(`${DONE[status]} ${post.message}`);
+      requestAnimationFrame(() => {
+        const next = neighbour && document.querySelector<HTMLElement>(`[data-post-id="${neighbour}"] button`);
+        (next || heading)?.focus();
+      });
     } finally {
       setBusyId(null);
     }
@@ -135,7 +155,7 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
           <p className="eyebrow">Staff · {member.name}</p>
           <h1>Light the Tree</h1>
         </div>
-        <nav>
+        <nav aria-label="Staff">
           <a href="/">Big screen</a>
           <a href="/add">Phone page</a>
           <button type="button" onClick={onSignOut}>
@@ -143,6 +163,10 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
           </button>
         </nav>
       </header>
+
+      <p className="visually-hidden" role="status">
+        {said}
+      </p>
 
       <dl className="stats">
         <div>
@@ -160,15 +184,24 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
       </dl>
 
       <section>
-        <h2>Waiting for you</h2>
+        <h2 tabIndex={-1}>Waiting for you</h2>
         {waiting.length === 0 && <p className="empty">Nothing waiting. New posts show up here on their own.</p>}
         <ul>
           {waiting.map((post) => (
             <PostCard key={post.id} post={post}>
-              <button className="approve" disabled={busyId === post.id} onClick={() => change(post, "approved")}>
+              <button
+                className="approve"
+                aria-label={about("Put on tree", post)}
+                disabled={busyId === post.id}
+                onClick={(event) => change(post, "approved", event.currentTarget)}
+              >
                 Put on tree
               </button>
-              <button disabled={busyId === post.id} onClick={() => change(post, "rejected")}>
+              <button
+                aria-label={about("Remove", post)}
+                disabled={busyId === post.id}
+                onClick={(event) => change(post, "rejected", event.currentTarget)}
+              >
                 Remove
               </button>
             </PostCard>
@@ -177,11 +210,15 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
       </section>
 
       <section>
-        <h2>On the tree</h2>
+        <h2 tabIndex={-1}>On the tree</h2>
         <ul>
           {onTree.map((post) => (
             <PostCard key={post.id} post={post}>
-              <button disabled={busyId === post.id} onClick={() => change(post, "rejected")}>
+              <button
+                aria-label={about("Take down", post)}
+                disabled={busyId === post.id}
+                onClick={(event) => change(post, "rejected", event.currentTarget)}
+              >
                 Take down
               </button>
             </PostCard>
@@ -195,7 +232,11 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
           <ul>
             {removed.map((post) => (
               <PostCard key={post.id} post={post}>
-                <button disabled={busyId === post.id} onClick={() => change(post, "pending")}>
+                <button
+                aria-label={about("Move back to waiting", post)}
+                disabled={busyId === post.id}
+                onClick={(event) => change(post, "pending", event.currentTarget)}
+              >
                   Move back to waiting
                 </button>
               </PostCard>
