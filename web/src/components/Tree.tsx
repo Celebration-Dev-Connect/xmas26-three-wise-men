@@ -198,7 +198,7 @@ const Scenery = memo(function Scenery() {
 
 // The gift is drawn at this size, then shrunk by `scale` towards its bottom-right corner, which
 // stays put beside the tree's snow. Make `scale` bigger if phones struggle to read the code.
-const GIFT = { x: -122, y: 826, size: 132, scale: 0.78 };
+const GIFT = { x: -122, y: 826, size: 132, scale: 0.64 };
 
 const QrGift = memo(function QrGift({ url }: { url: string }) {
   const { x, y, size, scale } = GIFT;

@@ -79,12 +79,18 @@ The app has three screens, all drawn by React (`web/src/App.tsx` picks one from 
 |---|---|---|
 | `/` | The big lobby screen: tree, messages, QR code | `web/src/pages/TreePage.tsx` |
 | `/add` | The phone page the QR code opens, where guests post | `web/src/pages/PostPage.tsx` |
-| `/staff` | Where staff approve posts (no passcode yet) | `web/src/pages/StaffPage.tsx` |
+| `/staff` | Where staff sign in and approve posts | `web/src/pages/StaffPage.tsx` |
 
-**The backend is pretend for now.** The screens get their data from `web/src/api.ts`, which
-currently uses `web/src/mockApi.ts`: made-up posts kept in your own browser. So `/`, `/add` and
-`/staff` work together in tabs of one browser, but a post from a phone won't reach another device
-yet. `api.ts` lists the Python routes to build; once they exist, only that file changes.
+**The screens use the real backend.** They get their data through `web/src/api.ts`, which calls
+the Python routes in `app/main.py`. Posts are saved in the database by `app/posts.py`, so a post
+from a phone reaches the staff page on any device, and the big screen once staff approve it.
+
+| Route | Who | What |
+|---|---|---|
+| `POST /api/posts` | anyone | send a post; it waits for staff |
+| `GET /api/posts` | anyone | approved posts for the big screen, never emails |
+| `GET /api/staff/posts` | staff | every post, with emails |
+| `POST /api/staff/posts/{id}/status` | staff | approve, remove or move back |
 
 - Without the build, each address shows a short "not built yet" note, so the tests don't need Node.
 - Deploys build `web/` for you inside the `Dockerfile`. `app/static/` is not saved to GitHub.

@@ -198,9 +198,6 @@ h1 {
   text-transform: uppercase;
 }
 .featured footer::before { content: "— "; }
-.featured.is-empty { display: grid; place-items: center; min-height: 12vh; text-align: center; color: var(--muted); }
-.featured.is-empty::before { content: none; }
-.featured.is-empty p { margin: 0; font-style: italic; }
 .featured .timer {
   position: absolute;
   left: 0;

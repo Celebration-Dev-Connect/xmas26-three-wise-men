@@ -77,7 +77,7 @@ export function TreePage() {
       {/* For screen readers: every message at once, instead of one card that keeps changing. */}
       <section className="visually-hidden" aria-label="Messages on the tree">
         {posts.length === 0 ? (
-          <p>No ornaments yet. Be the first to hang one.</p>
+          <p>No ornaments yet.</p>
         ) : (
           <ul>
             {posts.map((post) => (
@@ -101,11 +101,7 @@ export function TreePage() {
             {featured.name && <footer>{featured.name}</footer>}
             {posts.length > 1 && <i className="timer" style={{ animationDuration: `${SHOW_EACH_MS}ms` }} />}
           </blockquote>
-        ) : (
-          <div className="featured is-empty">
-            <p>Be the first to hang an ornament.</p>
-          </div>
-        )}
+        ) : null}
       </aside>
     </main>
   );
