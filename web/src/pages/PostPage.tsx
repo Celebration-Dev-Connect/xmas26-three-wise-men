@@ -1,25 +1,33 @@
 // The phone page: a guest picks praise, thanks or prayer, writes a few words, and sends it.
 
 import { useState, type FormEvent } from "react";
-import { api, MAX_MESSAGE, MAX_NAME, type Kind } from "../api.ts";
+import { api, MAX_EMAIL, MAX_MESSAGE, MAX_NAME, type Kind } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
 import { Snow } from "../components/Snow.tsx";
 import { KIND_ORDER, KINDS } from "../kinds.ts";
+import { checkPost } from "../validation.ts";
 
 export function PostPage() {
   const [kind, setKind] = useState<Kind>("thanks");
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
   async function send(event: FormEvent) {
     event.preventDefault();
+    // Check it here first, so a guest sees what to fix without waiting for the server.
+    const checked = checkPost({ kind, message, name, email });
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
     setSending(true);
     setError("");
     try {
-      await api.createPost({ kind, message, name });
+      await api.createPost(checked.post);
       setSent(true);
       setMessage("");
     } catch (problem) {
@@ -91,6 +99,21 @@ export function PostPage() {
                 Your first name <em>(optional)</em>
               </span>
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={MAX_NAME} autoComplete="given-name" />
+            </label>
+
+            <label>
+              <span>
+                Your email <em>(optional)</em>
+              </span>
+              <input
+                type="email"
+                inputMode="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                maxLength={MAX_EMAIL}
+                autoComplete="email"
+              />
+              <span className="hint">Only staff can see this. It never appears on the screen.</span>
             </label>
 
             {error && (

@@ -16,6 +16,7 @@ function PostCard({ post, children }: { post: Post; children: React.ReactNode })
         <p>{post.message}</p>
         <span className="meta">
           {KINDS[post.kind].label} · {post.name || "No name"} · {time(post.createdAt)}
+          {post.email && ` · ${post.email}`}
         </span>
       </div>
       <div className="actions">{children}</div>

@@ -3,10 +3,12 @@
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine
+from starlette.exceptions import HTTPException
 
 from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
@@ -33,8 +35,19 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     @app.get("/add", response_class=HTMLResponse)
     @app.get("/staff", response_class=HTMLResponse)
     def page(request: Request):
-        context = {"theme": THEME, "assets": built_assets(static_dir)}
+        context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": False}
         return templates.TemplateResponse(request, "index.html", context)
+
+    # An address that doesn't exist gets our own "page not found" screen (React draws it, see
+    # web/src/pages/NotFoundPage.tsx) with a 404 status. Addresses under /api and /static keep
+    # the plain 404, since programs and browsers ask for those, not people.
+    @app.exception_handler(HTTPException)
+    async def not_found(request: Request, error: HTTPException):
+        is_page = not request.url.path.startswith(("/api/", "/static/"))
+        if error.status_code == 404 and is_page and request.method in ("GET", "HEAD"):
+            context = {"theme": THEME, "assets": built_assets(static_dir), "not_found": True}
+            return templates.TemplateResponse(request, "index.html", context, status_code=404)
+        return await http_exception_handler(request, error)
 
     # Form posts come here, then go back to the page.
     @app.post("/entries")

@@ -3,10 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
+import { Backdrop } from "../components/Backdrop.tsx";
 import { BaubleIcon } from "../components/Bauble.tsx";
 import { Snow } from "../components/Snow.tsx";
 import { Tree } from "../components/Tree.tsx";
-import { KIND_ORDER, KINDS } from "../kinds.ts";
+import { KINDS } from "../kinds.ts";
 import { usePolling } from "../usePolling.ts";
 
 const SHOW_EACH_MS = 8000; // how long each message stays up
@@ -50,19 +51,12 @@ export function TreePage() {
 
   return (
     <main className="tree-page">
-      <Snow flakes={70} />
+      <Backdrop />
+      <Snow flakes={90} />
 
       <h1 className="visually-hidden">Light the Tree</h1>
 
       <aside className="about">
-        <ul className="tally">
-          {KIND_ORDER.map((kind) => (
-            <li key={kind}>
-              <BaubleIcon kind={kind} size={22} />
-              <strong>{posts.filter((p) => p.kind === kind).length}</strong> {KINDS[kind].label.toLowerCase()}
-            </li>
-          ))}
-        </ul>
         {/* On a phone there is nothing to scan with, so offer a plain link instead of the QR gift. */}
         <a className="primary add-link" href="/add">
           Add your ornament

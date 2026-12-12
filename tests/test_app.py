@@ -58,3 +58,18 @@ def test_every_screen_has_the_box_react_mounts_into(tmp_path):
         res = c.get(address)
         assert res.status_code == 200
         assert '<div id="app"' in res.text
+
+
+def test_an_unknown_address_gets_our_own_not_found_page(tmp_path):
+    res = client(tmp_path).get("/no-such-page")
+    assert res.status_code == 404
+    assert res.headers["content-type"].startswith("text/html")
+    assert "Page not found" in res.text
+    assert '<div id="app"' in res.text
+
+
+def test_unknown_api_and_static_addresses_keep_the_plain_404(tmp_path):
+    c = client(tmp_path)
+    assert c.get("/api/no-such-thing").json() == {"detail": "Not Found"}
+    assert c.get("/static/no-such-file.js").status_code == 404
+    assert not c.get("/static/no-such-file.js").headers["content-type"].startswith("text/html")
