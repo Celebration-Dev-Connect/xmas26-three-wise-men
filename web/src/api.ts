@@ -5,7 +5,7 @@
 //
 //   POST /api/posts                      { kind, message, name, email }  → the new post (status "pending")
 //   GET  /api/posts                      → approved posts, oldest first (the big screen). No emails!
-//   GET  /api/staff/posts                → every post, newest first, with emails (staff sign-in needed)
+//   GET  /api/staff/posts?status=&page=&search=&ai=   → one page of posts with emails, plus totals (staff sign-in needed)
 //   POST /api/staff/posts/{id}/status    { status }               → the updated post (staff sign-in needed)
 //   POST /api/staff/posts/approve-passed { ids }                  → { approved: [ids] } (staff sign-in needed)
 
@@ -33,10 +33,25 @@ export const MAX_MESSAGE = 140;
 export const MAX_NAME = 30;
 export const MAX_EMAIL = 254;
 
+export type AiFilter = "flagged" | "passed" | "unchecked";
+
+/** Which posts the staff page is asking for. */
+export type StaffQuery = { status: Status; page: number; search: string; ai: AiFilter | "" };
+
+export type StaffList = {
+  posts: Post[];
+  total: number; // how many posts match, across all pages
+  page: number;
+  pages: number;
+  perPage: number;
+  counts: Record<Status, number>; // how many posts have each status
+};
+
 export interface Api {
   createPost(input: NewPost): Promise<Post>;
   listApproved(): Promise<Post[]>;
-  listAll(): Promise<Post[]>;
+  /** One page of posts for the staff page. */
+  listForStaff(query: StaffQuery): Promise<StaffList>;
   setStatus(id: number, status: Status): Promise<Post>;
   /** Approve, in one go, those of these waiting posts that the AI helper read and did not flag. */
   approvePassed(ids: number[]): Promise<{ approved: number[] }>;

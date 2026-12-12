@@ -1,6 +1,6 @@
 // Talks to the Python routes in app/main.py (the posts are saved by app/posts.py).
 
-import type { Api, Post } from "./api.ts";
+import type { Api, Post, StaffList } from "./api.ts";
 import { checkPost } from "./validation.ts";
 
 async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -27,7 +27,12 @@ export const realApi: Api = {
     return ask<Post>("/api/posts", checked.post);
   },
   listApproved: () => ask<Post[]>("/api/posts"),
-  listAll: () => ask<Post[]>("/api/staff/posts"),
+  listForStaff({ status, page, search, ai }) {
+    const query = new URLSearchParams({ status, page: String(page) });
+    if (search) query.set("search", search);
+    if (ai) query.set("ai", ai);
+    return ask<StaffList>(`/api/staff/posts?${query}`);
+  },
   setStatus: (id, status) => ask<Post>(`/api/staff/posts/${id}/status`, { status }),
   approvePassed: (ids) => ask<{ approved: number[] }>("/api/staff/posts/approve-passed", { ids }),
 };

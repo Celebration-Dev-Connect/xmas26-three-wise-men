@@ -42,7 +42,7 @@ def test_a_new_post_waits_for_staff(guest):
 def test_post_to_tree_and_back(guest, staff_member):
     post_id = guest.post("/api/posts", json=POST).json()["id"]
 
-    waiting = staff_member.get("/api/staff/posts").json()
+    waiting = staff_member.get("/api/staff/posts").json()["posts"]
     assert waiting[0]["createdAt"].endswith("+00:00")
     assert [(p["id"], p["status"], p["email"]) for p in waiting] == [(post_id, "pending", "ana@example.com")]
 
@@ -53,10 +53,10 @@ def test_post_to_tree_and_back(guest, staff_member):
 
     staff_member.post(f"/api/staff/posts/{post_id}/status", json={"status": "rejected"})
     assert guest.get("/api/posts").json() == []
-    assert staff_member.get("/api/staff/posts").json()[0]["status"] == "rejected"
+    assert staff_member.get("/api/staff/posts").json()["posts"][0]["status"] == "rejected"
 
     staff_member.post(f"/api/staff/posts/{post_id}/status", json={"status": "pending"})
-    assert staff_member.get("/api/staff/posts").json()[0]["status"] == "pending"
+    assert staff_member.get("/api/staff/posts").json()["posts"][0]["status"] == "pending"
 
 
 def test_the_big_screen_never_gets_emails(guest, staff_member):
@@ -68,7 +68,7 @@ def test_the_big_screen_never_gets_emails(guest, staff_member):
 
 def test_name_and_email_are_optional(guest, staff_member):
     guest.post("/api/posts", json={"kind": "prayer", "message": "Peace for my family"})
-    post = staff_member.get("/api/staff/posts").json()[0]
+    post = staff_member.get("/api/staff/posts").json()["posts"][0]
     assert post["name"] == "" and "email" not in post and post["kind"] == "prayer"
 
 
@@ -77,13 +77,13 @@ def test_order_oldest_first_on_the_tree_newest_first_for_staff(guest, staff_memb
     for post_id in ids:
         staff_member.post(f"/api/staff/posts/{post_id}/status", json={"status": "approved"})
     assert [p["id"] for p in guest.get("/api/posts").json()] == ids
-    assert [p["id"] for p in staff_member.get("/api/staff/posts").json()] == ids[::-1]
+    assert [p["id"] for p in staff_member.get("/api/staff/posts").json()["posts"]] == ids[::-1]
 
 
 def test_a_full_length_post_is_saved_whole(guest, staff_member):
     words = "x" * 140
     guest.post("/api/posts", json={"kind": "thanks", "message": words})
-    assert staff_member.get("/api/staff/posts").json()[0]["message"] == words
+    assert staff_member.get("/api/staff/posts").json()["posts"][0]["message"] == words
 
 
 @pytest.mark.parametrize(
@@ -146,7 +146,7 @@ def test_davids_approval_routes_share_the_same_decisions(guest, staff_member):
     assert [a["entryID"] for a in staff_member.get("/api/entryApprovalRequests").json()] == [second]
 
     staff_member.post("/entryApproval", data={"entryID": second, "approved": "false"})
-    assert staff_member.get("/api/staff/posts").json()[0]["status"] == "rejected"
+    assert staff_member.get("/api/staff/posts").json()["posts"][0]["status"] == "rejected"
     assert staff_member.post("/entryApproval", data={"entryID": 999, "approved": "true"}).status_code == 400
 
 
@@ -156,3 +156,64 @@ def test_davids_approval_routes_are_staff_only(guest):
     assert guest.get("/api/entryApprovalRequests").status_code == 401
     assert guest.get("/api/approvedEntries").status_code == 401
     assert guest.get("/api/posts").json() == []
+
+
+# ---- The staff list: pages, tabs, search and the AI filter ----
+
+
+def send_many(guest, count, kind="thanks"):
+    return [guest.post("/api/posts", json={"kind": kind, "message": f"Post number {n}"}).json()["id"] for n in range(count)]
+
+
+def test_staff_list_comes_one_page_at_a_time(guest, staff_member):
+    ids = send_many(guest, 45)
+    first = staff_member.get("/api/staff/posts", params={"status": "pending"}).json()
+    assert (first["total"], first["page"], first["pages"], first["perPage"]) == (45, 1, 3, 20)
+    assert [p["id"] for p in first["posts"]] == ids[:20]  # waiting posts: oldest first, like a queue
+    last = staff_member.get("/api/staff/posts", params={"status": "pending", "page": 3}).json()
+    assert [p["id"] for p in last["posts"]] == ids[40:]
+    assert first["counts"] == {"pending": 45, "approved": 0, "rejected": 0}
+
+
+def test_each_tab_has_its_own_posts_and_counts(guest, staff_member):
+    ids = send_many(guest, 6)
+    for post_id in ids[:3]:
+        staff_member.post(f"/api/staff/posts/{post_id}/status", json={"status": "approved"})
+    staff_member.post(f"/api/staff/posts/{ids[3]}/status", json={"status": "rejected"})
+
+    def tab(status):
+        return staff_member.get("/api/staff/posts", params={"status": status}).json()
+
+    assert [p["id"] for p in tab("approved")["posts"]] == ids[2::-1]  # newest first
+    assert [p["id"] for p in tab("rejected")["posts"]] == [ids[3]]
+    assert [p["id"] for p in tab("pending")["posts"]] == ids[4:]
+    assert tab("pending")["counts"] == {"pending": 2, "approved": 3, "rejected": 1}
+    assert tab("approved")["total"] == 3
+
+
+def test_a_page_that_no_longer_exists_shows_the_last_one(guest, staff_member):
+    send_many(guest, 21)
+    far = staff_member.get("/api/staff/posts", params={"status": "pending", "page": 9}).json()
+    assert far["page"] == 2 and len(far["posts"]) == 1
+    empty = staff_member.get("/api/staff/posts", params={"status": "rejected", "page": 4}).json()
+    assert (empty["page"], empty["pages"], empty["posts"]) == (1, 1, [])
+
+
+def test_search_finds_words_in_the_message_or_name(guest, staff_member):
+    guest.post("/api/posts", json={"kind": "thanks", "message": "Thankful for the CHOIR tonight", "name": "Ana"})
+    guest.post("/api/posts", json={"kind": "prayer", "message": "Peace for my family", "name": "Choirmaster Bo"})
+    guest.post("/api/posts", json={"kind": "praise", "message": "100% grateful_today"})
+
+    def found(words):
+        res = staff_member.get("/api/staff/posts", params={"search": words}).json()
+        return sorted(p["message"] for p in res["posts"]), res["total"], res["counts"]["pending"]
+
+    assert found("choir") == (["Peace for my family", "Thankful for the CHOIR tonight"], 2, 3)
+    assert found("100%")[1] == 1 and found("grateful_")[1] == 1
+    assert found("%")[1] == 1 and found("_")[1] == 1  # treated as plain characters, not wildcards
+    assert found("nothing like this")[:2] == ([], 0)
+
+
+def test_bad_list_requests_are_refused(staff_member):
+    for params in ({"status": "maybe"}, {"page": 0}, {"page": "two"}, {"per_page": 5000}, {"ai": "robot"}, {"search": "x" * 101}):
+        assert staff_member.get("/api/staff/posts", params=params).status_code == 422, params

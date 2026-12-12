@@ -45,7 +45,7 @@ def staff_view(app, monkeypatch):
     monkeypatch.setattr(staff, "_tries", [])
     client = TestClient(app)
     assert client.post("/api/staff/login", json={"email": "boss@example.com"}).status_code == 200
-    return client.get("/api/staff/posts").json()
+    return client.get("/api/staff/posts").json()["posts"]
 
 
 def test_off_without_a_key(monkeypatch, client):
@@ -179,8 +179,30 @@ def test_approve_all_only_takes_what_the_ai_passed(ai, client, monkeypatch):
     boss.post(f"/api/staff/posts/{already_removed}/status", json={"status": "rejected"})
 
     assert boss.post("/api/staff/posts/approve-passed", json=asked).json() == {"approved": [fine]}
-    status = {p["id"]: p["status"] for p in boss.get("/api/staff/posts").json()}
+    status = {p["id"]: p["status"] for p in boss.get("/api/staff/posts").json()["posts"]}
     assert status == {fine: "approved", flagged: "pending", unread: "pending", not_shown: "pending", already_removed: "rejected"}
     assert [p["id"] for p in client.get("/api/posts").json()] == [fine]
     assert boss.post("/api/staff/posts/approve-passed", json=asked).json() == {"approved": []}  # nothing left
     assert boss.post("/api/staff/posts/approve-passed", json={"ids": "all"}).status_code == 422
+
+
+def test_staff_can_filter_by_what_the_ai_said(ai, client, monkeypatch):
+    send = lambda text: client.post("/api/posts", json={"kind": "thanks", "message": text}).json()["id"]  # noqa: E731
+    fine = send("Thankful for my family")
+    ai.reply = '{"flag": true, "reason": "An advert"}'
+    flagged = send("Buy cheap watches")
+    ai.reply = "not an answer"
+    unread = send("The AI was down for this one")
+
+    monkeypatch.setattr(staff, "find_staff", lambda email: {"id": "1", "name": "Bea Boss"})
+    monkeypatch.setattr(staff, "_tries", [])
+    boss = TestClient(client.app)
+    boss.post("/api/staff/login", json={"email": "boss@example.com"})
+
+    def ids(ai_filter):
+        res = boss.get("/api/staff/posts", params={"status": "pending", "ai": ai_filter}).json()
+        return [p["id"] for p in res["posts"]], res["total"]
+
+    assert ids("passed") == ([fine], 1)
+    assert ids("flagged") == ([flagged], 1)
+    assert ids("unchecked") == ([unread], 1)

@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 from typing import Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Form, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, Query, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +25,7 @@ from app.entries import add_entry, list_entries
 from app.users import add_user, list_users
 from app.entryApproval import add_entryApproval, list_entryApprovalRequests, list_approvedEntries
 from app.theme import THEME
-from app.validation import NewPost
+from app.validation import NewPost, clean_text
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -135,10 +135,20 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
     def approved_posts():
         return posts.list_approved(engine)
 
-    # The staff page: every post, with emails. Needs a staff sign-in.
+    # The staff page: posts with emails, one page at a time. Needs a staff sign-in.
+    #   status  pending | approved | rejected (leave out for all)
+    #   page    which page, starting at 1          search  words in the message or name
+    #   ai      flagged | passed | unchecked: what the AI helper said
     @app.get("/api/staff/posts")
-    def all_posts(person: dict = Depends(staff.require_staff)):
-        return posts.list_all(engine)
+    def staff_posts(
+        status: Literal["pending", "approved", "rejected"] | None = None,
+        page: int = Query(1, ge=1, le=100_000),
+        per_page: int = Query(posts.PER_PAGE, ge=1, le=100),
+        search: str = Query("", max_length=100),
+        ai: Literal["flagged", "passed", "unchecked"] | None = None,
+        person: dict = Depends(staff.require_staff),
+    ):
+        return posts.list_for_staff(engine, status, page, per_page, clean_text(search), ai)
 
     # Staff press "put all the AI passed on the tree". Only the posts they were looking at
     # (ids) are considered, and only those still waiting that the AI helper read and did not

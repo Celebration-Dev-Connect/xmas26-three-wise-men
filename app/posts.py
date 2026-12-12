@@ -14,7 +14,7 @@ A post's status comes from its entryApproval row:
 
 from datetime import timezone
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, and_, func, not_, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import EntryApproval, Requests, RequestType, Users
@@ -101,11 +101,71 @@ def list_approved(engine: Engine, limit: int = 600) -> list[dict]:
         return [_as_post(r, u, kind, a, with_email=False) for r, u, kind, a, _ in reversed(rows)]
 
 
-def list_all(engine: Engine, limit: int = 1000) -> list[dict]:
-    """What staff see: every post, newest first, with emails."""
+PER_PAGE = 20
+
+# How each status looks in the entryApproval table (see the top of this file).
+_REVIEWED = and_(EntryApproval.id.is_not(None), EntryApproval.reviewed.is_(True))
+_IS = {
+    "pending": not_(_REVIEWED),
+    "approved": and_(_REVIEWED, EntryApproval.approved.is_(True)),
+    "rejected": and_(_REVIEWED, EntryApproval.approved.is_(False)),
+}
+# What the AI helper said: flagged it, passed it, or never read it.
+_AI = {
+    "flagged": PostReview.flag.is_(True),
+    "passed": PostReview.flag.is_(False),
+    "unchecked": PostReview.id.is_(None),
+}
+
+
+def _contains(words: str):
+    """Posts whose message or writer's name contains these words (any capitals)."""
+    safe = words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{safe}%"
+    return or_(Requests.request.ilike(pattern, escape="\\"), Users.name.ilike(pattern, escape="\\"))
+
+
+def list_for_staff(
+    engine: Engine,
+    status: str | None = None,
+    page: int = 1,
+    per_page: int = PER_PAGE,
+    search: str = "",
+    ai: str | None = None,
+) -> dict:
+    """One page of posts for the staff page, with emails and AI notes, plus the totals it needs.
+
+    status   "pending", "approved" or "rejected"; leave out for every post
+    search   only posts whose message or name contains these words
+    ai       "flagged", "passed" or "unchecked": only posts the AI helper judged that way
+    Waiting posts come oldest first (a queue); everything else newest first.
+    """
+    filters = []
+    if status in _IS:
+        filters.append(_IS[status])
+    if search:
+        filters.append(_contains(search))
+    if ai in _AI:
+        filters.append(_AI[ai])
+    order = Requests.id.asc() if status == "pending" else Requests.id.desc()
+
     with Session(engine) as session:
-        rows = session.execute(_query().order_by(Requests.id.desc()).limit(limit)).all()
-        return [_as_post(r, u, kind, a, with_email=True, review=review) for r, u, kind, a, review in rows]
+        total = session.scalar(select(func.count()).select_from(_query().where(*filters).subquery())) or 0
+        pages = max(1, -(-total // per_page))
+        page = min(max(1, page), pages)  # a page that no longer exists shows the last one
+        rows = session.execute(_query().where(*filters).order_by(order).limit(per_page).offset((page - 1) * per_page)).all()
+        counts = {
+            name: session.scalar(select(func.count()).select_from(_query().where(rule).subquery())) or 0
+            for name, rule in _IS.items()
+        }
+        return {
+            "posts": [_as_post(r, u, kind, a, with_email=True, review=review) for r, u, kind, a, review in rows],
+            "total": total,  # how many posts match, across all pages
+            "page": page,
+            "pages": pages,
+            "perPage": per_page,
+            "counts": counts,  # how many posts have each status, whatever the search
+        }
 
 
 def set_status(engine: Engine, post_id: int, status: str) -> dict | None:

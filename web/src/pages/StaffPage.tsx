@@ -2,7 +2,7 @@
 // tree or remove it.
 
 import { useEffect, useState } from "react";
-import { api, type Post, type Status } from "../api.ts";
+import { api, type AiFilter, type Post, type StaffQuery, type Status } from "../api.ts";
 import { BaubleIcon } from "../components/Bauble.tsx";
 import { setSnow, Snow, useSnowSwitch } from "../components/Snow.tsx";
 import { KINDS } from "../kinds.ts";
@@ -125,11 +125,72 @@ export function StaffPage() {
   );
 }
 
+// The three lists staff move between, in the order they are used.
+const TABS: Array<{ status: Status; label: string; heading: string; empty: string }> = [
+  { status: "pending", label: "Waiting", heading: "Waiting for you", empty: "Nothing waiting. New posts show up here on their own." },
+  { status: "approved", label: "On the tree", heading: "On the tree", empty: "Nothing on the tree yet." },
+  { status: "rejected", label: "Removed", heading: "Removed", empty: "Nothing has been removed." },
+];
+const AI_FILTERS: Array<{ value: AiFilter | ""; label: string }> = [
+  { value: "", label: "All" },
+  { value: "flagged", label: "AI flagged" },
+  { value: "passed", label: "AI passed" },
+  { value: "unchecked", label: "Not checked" },
+];
+
+/** Where staff were (tab, page, search), kept in the address so a refresh or a shared link returns there. */
+function queryFromAddress(): StaffQuery {
+  const params = new URLSearchParams(window.location.search);
+  const status = TABS.find((tab) => tab.status === params.get("tab"))?.status ?? "pending";
+  const ai = AI_FILTERS.find((filter) => filter.value === params.get("ai"))?.value ?? "";
+  return { status, page: Math.max(1, Number(params.get("page")) || 1), search: params.get("search") ?? "", ai };
+}
+
+function saveToAddress({ status, page, search, ai }: StaffQuery) {
+  const params = new URLSearchParams();
+  if (status !== "pending") params.set("tab", status);
+  if (page > 1) params.set("page", String(page));
+  if (search) params.set("search", search);
+  if (ai) params.set("ai", ai);
+  const text = params.toString();
+  window.history.replaceState(null, "", text ? `?${text}` : window.location.pathname);
+}
+
 function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => void }) {
-  const { data: posts, refresh } = usePolling(() => api.listAll());
+  const [query, setQuery] = useState<StaffQuery>(queryFromAddress);
+  const [typed, setTyped] = useState(query.search); // what is in the search box right now
+  // Each answer remembers which question it was for: an answer to an older question (say the
+  // page we just left) can arrive late and must not be mistaken for the current one.
+  const { data, refresh } = usePolling(async () => ({ list: await api.listForStaff(query), asked: query }));
+  const list = data?.list;
+  const upToDate = data?.asked === query;
   const [busyId, setBusyId] = useState<number | null>(null);
   const [busyAll, setBusyAll] = useState(false);
+  const [said, setSaid] = useState(""); // read out by screen readers after each action
   const [snowOn, setSnowOn] = useSnowSwitch();
+
+  // Ask again as soon as the tab, page, search or filter changes (not only every few seconds).
+  useEffect(() => {
+    saveToAddress(query);
+    void refresh();
+  }, [query, refresh]);
+
+  // Search a moment after typing stops, so we don't ask on every letter.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const search = typed.trim();
+      setQuery((old) => (old.search === search ? old : { ...old, search, page: 1 }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [typed]);
+
+  // If the page we were on is gone (its last post was just approved), follow the server to
+  // the last page that exists.
+  useEffect(() => {
+    if (list && upToDate && list.page !== query.page) setQuery((old) => ({ ...old, page: list.page }));
+  }, [list, upToDate, query.page]);
+
+  const show = (change: Partial<StaffQuery>) => setQuery((old) => ({ ...old, page: 1, ...change }));
 
   // The snow switch: on every screen, snow falls while it is on and stops when it is off.
   async function toggleSnow() {
@@ -143,14 +204,12 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
       setSaid("Couldn't change the snow. Try again.");
     }
   }
-  const [said, setSaid] = useState(""); // read out by screen readers after each action
 
   async function change(post: Post, status: Status, button: HTMLElement) {
-    // The card is about to move to another list, taking the pressed button with it. Remember
-    // its neighbour, so a keyboard user carries on from the same spot.
+    // The card is about to leave this list, taking the pressed button with it. Remember its
+    // neighbour, so a keyboard user carries on from the same spot.
     const card = button.closest("li");
     const neighbour = (card?.nextElementSibling ?? card?.previousElementSibling)?.getAttribute("data-post-id");
-    const heading = card?.closest("section, details")?.querySelector<HTMLElement>("h2, summary");
     setBusyId(post.id);
     try {
       await api.setStatus(post.id, status);
@@ -158,34 +217,37 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
       setSaid(`${DONE[status]} ${post.message}`);
       requestAnimationFrame(() => {
         const next = neighbour && document.querySelector<HTMLElement>(`[data-post-id="${neighbour}"] button`);
-        (next || heading)?.focus();
+        (next || document.getElementById("list-heading"))?.focus();
       });
     } finally {
       setBusyId(null);
     }
   }
 
-  // One press for every waiting post the AI helper read and did not flag. Flagged posts, and
-  // posts the AI never read, stay in the list for a person to decide.
+  // One press for every post on this page that the AI helper read and did not flag. Flagged
+  // posts, and posts the AI never read, stay in the list for a person to decide.
   async function approvePassed(ids: number[]) {
-    const many = ids.length === 1 ? "the 1 post" : `all ${ids.length} posts`;
-    if (!window.confirm(`Put ${many} the AI helper passed on the tree? They will show on the big screen.`)) return;
+    const many = ids.length === 1 ? "the 1 post" : `the ${ids.length} posts`;
+    if (!window.confirm(`Put ${many} on this page that the AI helper passed on the tree? They will show on the big screen.`)) return;
     setBusyAll(true);
     try {
       const { approved } = await api.approvePassed(ids);
       await refresh();
       setSaid(approved.length === 1 ? "Put 1 post on the tree." : `Put ${approved.length} posts on the tree.`);
+      document.getElementById("list-heading")?.focus();
     } finally {
       setBusyAll(false);
     }
   }
 
-  if (!posts) return <main className="staff-page">Loading…</main>;
+  if (!list) return <main className="staff-page">Loading…</main>;
 
-  const waiting = posts.filter((p) => p.status === "pending").reverse(); // oldest first
-  const onTree = posts.filter((p) => p.status === "approved");
-  const removed = posts.filter((p) => p.status === "rejected");
-  const passed = waiting.filter((p) => p.review && !p.review.flag).map((p) => p.id);
+  const tab = TABS.find((item) => item.status === query.status)!;
+  const posts = list.posts;
+  const passed = query.status === "pending" ? posts.filter((p) => p.review && !p.review.flag).map((p) => p.id) : [];
+  const filtering = query.search !== "" || query.ai !== "";
+  const from = list.total === 0 ? 0 : (list.page - 1) * list.perPage + 1;
+  const to = from === 0 ? 0 : from + posts.length - 1;
 
   return (
     <main className="staff-page">
@@ -212,35 +274,35 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
         {said}
       </p>
 
-      <dl className="stats">
-        <div>
-          <dt>Waiting</dt>
-          <dd>{waiting.length}</dd>
-        </div>
-        <div>
-          <dt>On the tree</dt>
-          <dd>{onTree.length}</dd>
-        </div>
-        <div>
-          <dt>Removed</dt>
-          <dd>{removed.length}</dd>
-        </div>
-      </dl>
+      {/* The three lists. The numbers are the whole totals, whatever the search. */}
+      <div className="stats" role="navigation" aria-label="Lists of posts">
+        {TABS.map((item) => (
+          <button
+            key={item.status}
+            type="button"
+            aria-current={item.status === query.status ? "page" : undefined}
+            onClick={() => show({ status: item.status, ai: "" })}
+          >
+            <span>{item.label}</span>
+            <strong>{list.counts[item.status]}</strong>
+          </button>
+        ))}
+      </div>
 
-      <section>
+      <section aria-labelledby="list-heading" aria-busy={!upToDate}>
         <div className="section-head">
-          <h2 tabIndex={-1}>Waiting for you</h2>
-          {/* Always here while posts are waiting, so staff can find it; it only works once the
-              AI helper has passed at least one of them. */}
-          {waiting.length > 0 && (
+          <h2 id="list-heading" tabIndex={-1}>
+            {tab.heading}
+          </h2>
+          {query.status === "pending" && posts.length > 0 && (
             <button
               type="button"
               className="approve-all"
               disabled={busyAll || passed.length === 0}
               title={
                 passed.length === 0
-                  ? "None of the waiting posts has an “AI helper: looks fine” note yet"
-                  : "Put every waiting post the AI helper passed on the tree"
+                  ? "No post on this page has an “AI helper: looks fine” note yet"
+                  : "Put every post on this page that the AI helper passed on the tree"
               }
               onClick={() => approvePassed(passed)}
             >
@@ -248,65 +310,101 @@ function Review({ member, onSignOut }: { member: StaffMember; onSignOut: () => v
             </button>
           )}
         </div>
-        {waiting.length === 0 && <p className="empty">Nothing waiting. New posts show up here on their own.</p>}
-        <ul>
-          {waiting.map((post) => (
-            <PostCard key={post.id} post={post}>
-              <button
-                className="approve"
-                aria-label={about("Put on tree", post)}
-                disabled={busyId === post.id}
-                onClick={(event) => change(post, "approved", event.currentTarget)}
-              >
-                Put on tree
-              </button>
-              <button
-                aria-label={about("Remove", post)}
-                disabled={busyId === post.id}
-                onClick={(event) => change(post, "rejected", event.currentTarget)}
-              >
-                Remove
-              </button>
-            </PostCard>
-          ))}
-        </ul>
-      </section>
 
-      <section>
-        <h2 tabIndex={-1}>On the tree</h2>
-        <ul>
-          {onTree.map((post) => (
-            <PostCard key={post.id} post={post}>
-              <button
-                aria-label={about("Take down", post)}
-                disabled={busyId === post.id}
-                onClick={(event) => change(post, "rejected", event.currentTarget)}
-              >
-                Take down
+        <div className="list-tools">
+          <label className="search">
+            <span className="visually-hidden">Search these posts</span>
+            <input
+              type="search"
+              placeholder="Search words or a name"
+              value={typed}
+              maxLength={100}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </label>
+          <div className="chips" role="group" aria-label="Show posts by what the AI helper said">
+            {AI_FILTERS.map((filter) => (
+              <button key={filter.value} type="button" aria-pressed={query.ai === filter.value} onClick={() => show({ ai: filter.value })}>
+                {filter.label}
               </button>
-            </PostCard>
-          ))}
-        </ul>
-      </section>
+            ))}
+          </div>
+        </div>
 
-      {removed.length > 0 && (
-        <details>
-          <summary>Removed ({removed.length})</summary>
-          <ul>
-            {removed.map((post) => (
-              <PostCard key={post.id} post={post}>
+        {posts.length === 0 && (
+          <p className="empty">
+            {filtering ? "No posts match. " : tab.empty}
+            {filtering && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setTyped("");
+                  show({ search: "", ai: "" });
+                }}
+              >
+                Clear the search
+              </button>
+            )}
+          </p>
+        )}
+
+        <ul>
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post}>
+              {post.status === "pending" && (
                 <button
-                aria-label={about("Move back to waiting", post)}
-                disabled={busyId === post.id}
-                onClick={(event) => change(post, "pending", event.currentTarget)}
-              >
+                  className="approve"
+                  aria-label={about("Put on tree", post)}
+                  disabled={busyId === post.id}
+                  onClick={(event) => change(post, "approved", event.currentTarget)}
+                >
+                  Put on tree
+                </button>
+              )}
+              {post.status !== "rejected" && (
+                <button
+                  aria-label={about(post.status === "approved" ? "Take down" : "Remove", post)}
+                  disabled={busyId === post.id}
+                  onClick={(event) => change(post, "rejected", event.currentTarget)}
+                >
+                  {post.status === "approved" ? "Take down" : "Remove"}
+                </button>
+              )}
+              {post.status === "rejected" && (
+                <button
+                  aria-label={about("Move back to waiting", post)}
+                  disabled={busyId === post.id}
+                  onClick={(event) => change(post, "pending", event.currentTarget)}
+                >
                   Move back to waiting
                 </button>
-              </PostCard>
-            ))}
-          </ul>
-        </details>
-      )}
+              )}
+            </PostCard>
+          ))}
+        </ul>
+
+        {list.total > 0 && (
+          <div className="pager" role="navigation" aria-label="Pages">
+            <span>
+              Showing {from}–{to} of {list.total}
+            </span>
+            {list.pages > 1 && (
+              <div className="pager-buttons">
+                <button type="button" disabled={list.page <= 1} onClick={() => show({ page: list.page - 1 })}>
+                  Previous
+                </button>
+                <span aria-current="page">
+                  Page {list.page} of {list.pages}
+                </span>
+                <button type="button" disabled={list.page >= list.pages} onClick={() => show({ page: list.page + 1 })}>
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

@@ -390,12 +390,54 @@ h1 {
 .staff-signin { display: grid; align-content: center; }
 .staff-signin header { margin-top: 0; }
 
+/* The three lists, as big buttons with their totals */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
-.stats div { padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--glass); }
-.stats div:first-child { border-color: var(--glass-line); }
-.stats dt { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; }
-.stats dd { font-size: 2rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.stats div:first-child dd { color: var(--gold); }
+.stats button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--glass);
+  color: var(--cream);
+  text-align: left;
+}
+.stats button:hover { border-color: var(--field-line); }
+.stats button[aria-current] { border: 2px solid var(--gold); background: rgb(243 201 105 / 10%); padding: calc(0.9rem - 1px) calc(1rem - 1px); }
+.stats span { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.stats strong { font-size: 2rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats button[aria-current] strong { color: var(--gold); }
+
+/* Search box and filter chips above a list */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-bottom: 0.9rem; }
+.list-tools .search { flex: 1 1 14rem; }
+.list-tools input {
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: rgb(4 12 26 / 55%);
+  color: var(--cream);
+  font-size: 1rem;
+}
+.list-tools input::placeholder { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips button, .pager button {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.chips button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #2a1d05; }
+.staff-page .empty .link { border: 0; padding: 0; background: none; color: var(--gold); text-decoration: underline; font-size: inherit; }
+
+/* Previous / Next under a list */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
+.pager-buttons { display: flex; align-items: center; gap: 0.7rem; }
+.pager button:not(:disabled):hover, .chips button:not([aria-pressed="true"]):hover { border-color: var(--gold); color: var(--gold); }
 
 .staff-page h2 { font-family: var(--serif); font-size: 1.6rem; font-weight: 600; margin: 2.2rem 0 0.8rem; }
 .staff-page ul { display: grid; gap: 0.6rem; }

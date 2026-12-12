@@ -146,6 +146,18 @@ Every screen works with a keyboard and a screen reader, and the colours are chec
   breaks that, or if a picture is added without a description.
 - Animations stop for people who ask their device for reduced motion.
 
+## The staff page with many posts
+
+The staff page stays manageable however many posts arrive:
+
+- Three lists, each with its total: **Waiting** (oldest first, like a queue), **On the tree**
+  and **Removed** (newest first).
+- 20 posts a page, with Previous and Next.
+- A search box (words in the message, or a name) and chips to show only what the AI helper
+  flagged, passed or never checked.
+- "Approve AI-passed" works on the page you are looking at.
+- The list, page and search are kept in the address, so a refresh returns to the same place.
+
 ## Icons and sharing
 
 The tab icon, the phone home-screen icons and the picture shown when the link is shared are in
