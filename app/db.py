@@ -9,7 +9,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import DateTime, Engine, Integer, String, ForeignKey, create_engine
+from sqlalchemy import DateTime, Engine, Integer, String, ForeignKey, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -36,7 +36,7 @@ class Users(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(150))
-    ip: Mapped[str] = mapped_column(String(100))
+    ip: Mapped[str] = mapped_column(String(45))
     createdDate: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
     )
@@ -52,8 +52,18 @@ class Requests(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     userID: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable = False)
-    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestType.id", ondelete="CASCADE"), nullable=True)
+    requestTypeID: Mapped[int] = mapped_column(Integer, ForeignKey("requestTypes.id", ondelete="CASCADE"), nullable=True)
     request: Mapped[str] = mapped_column(String(50))
+    createdDate: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
+    )
+
+class EntryApproval(Base):
+    __tablename__ = "entryApproval"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key = True)
+    reviewed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     createdDate: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda:datetime.now(timezone.utc)
     )

@@ -14,6 +14,7 @@ from app.assets import STATIC_DIR, built_assets
 from app.db import open_db
 from app.entries import add_entry, list_entries
 from app.users import add_user, list_users
+from app.entryApproval import add_entryApproval, list_entryApprovals
 from app.theme import THEME
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -66,10 +67,18 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
             return PlainTextResponse(str(error), status_code=400)
         return RedirectResponse("/", status_code=303)
     
+    @app.post("/entryApproval")
+    def post_entryApproval(approved: bool = Form("")):
+        try:
+            add_entryApproval(engine, approved)
+        except ValueError as error:
+            return PlainTextResponse(str(error), status_code=400)
+        return RedirectResponse("/", status_code=303)
+
     @app.get("/api/users")
     def api_users():
         return [
-            {"id": e.id, "name": e.name, "email": e.email, "createdDate": e.created_at.isoformat()}
+            {"id": e.id, "name": e.name, "email": e.email, "createdDate": e.createdDate.isoformat()}
             for e in list_users(engine)
         ]
 
@@ -79,6 +88,13 @@ def create_app(engine: Engine | None = None, static_dir: Path = STATIC_DIR) -> F
         return [
             {"id": e.id, "name": e.name, "message": e.message, "createdAt": e.created_at.isoformat()}
             for e in list_entries(engine)
+        ]
+
+    @app.get("/api/entryApprovals")
+    def api_entryApprovals():
+        return [
+            {"id": e.id, "reviewed": e.reviewed, "approved": e.approved, "createdDate": e.createdDate.isoformat()}
+            for e in list_entryApprovals(engine)
         ]
 
     @app.get("/api/hello")
